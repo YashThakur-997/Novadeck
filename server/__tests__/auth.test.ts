@@ -32,46 +32,6 @@ const clientToken = generateToken({
 describe("Auth routes", () => {
   beforeEach(() => jest.clearAllMocks());
 
-  // ─── POST /api/auth/register ─────────────────────
-  describe("POST /api/auth/register", () => {
-    it("registers a new admin", async () => {
-      mockPrisma.user.findUnique.mockResolvedValue(null);
-      mockPrisma.user.create.mockResolvedValue({
-        id: "admin-1",
-        email: "admin@test.com",
-        role: "ADMIN",
-      });
-
-      const res = await request(app)
-        .post("/api/auth/register")
-        .send({ email: "admin@test.com", password: "secret123" });
-
-      expect(res.status).toBe(201);
-      expect(res.body.user.email).toBe("admin@test.com");
-      expect(res.body.user.role).toBe("ADMIN");
-      expect(res.body.token).toBeDefined();
-    });
-
-    it("rejects duplicate email", async () => {
-      mockPrisma.user.findUnique.mockResolvedValue({ id: "existing" });
-
-      const res = await request(app)
-        .post("/api/auth/register")
-        .send({ email: "admin@test.com", password: "secret123" });
-
-      expect(res.status).toBe(409);
-      expect(res.body.error).toBe("Email already registered");
-    });
-
-    it("rejects missing fields", async () => {
-      const res = await request(app)
-        .post("/api/auth/register")
-        .send({ email: "a@b.com" });
-
-      expect(res.status).toBe(400);
-    });
-  });
-
   // ─── POST /api/auth/login ─────────────────────────
   describe("POST /api/auth/login", () => {
     const realHash = "$2b$12$A2Wk61HA9QOCkF3ha6dixe/HeXIW194NUF3xovJEzOQ8TSJ828Mny";

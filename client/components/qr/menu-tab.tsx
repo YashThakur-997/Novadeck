@@ -46,8 +46,11 @@ export default function MenuTab({ restaurant }: MenuTabProps) {
                     )}
                   </div>
                 </div>
-                <span className="shrink-0 font-semibold">
-                  ${Number(item.price).toFixed(2)}
+                <span className="shrink-0 font-bold text-[var(--accent)]">
+                  ₹
+                  {Number(item.price).toLocaleString("en-IN", {
+                    maximumFractionDigits: 2,
+                  })}
                 </span>
               </li>
             ))}

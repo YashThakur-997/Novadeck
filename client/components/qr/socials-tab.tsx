@@ -41,7 +41,7 @@ export default function SocialsTab({ restaurant }: SocialsTabProps) {
             rel={link.key === "phone" || link.key === "email" ? undefined : "noopener noreferrer"}
             className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-colors hover:bg-muted"
           >
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-[var(--accent)]">
               <Icon size={20} />
             </span>
             <span className="flex-1">

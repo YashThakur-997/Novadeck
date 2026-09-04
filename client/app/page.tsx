@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 import { Button } from "../components/ui/button"
 import DashboardDemo from "../components/dashboard-demo"
@@ -25,27 +26,32 @@ export default function Home() {
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-green-500 opacity-75" />
             <span className="relative inline-flex size-1.5 rounded-full bg-green-500" />
           </span>
-          We raised $69M pre-seed
+          Digital menus for restaurants
         </span>
 
         <h1 className="mt-8 text-balance text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl md:text-7xl">
-          Work fast with
+          Your menu,
           <br />
-          accurate <span className="text-zinc-400">precision.</span>
+          one <span className="text-zinc-400">QR scan</span> away.
         </h1>
 
         <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-zinc-500 sm:text-lg">
-          NovaDeck gives your team a lightning-fast workspace to plan, write, and
-          ship — every keystroke captured, every detail precise.
+          NovaDeck turns your table QR codes into a beautiful digital menu.
+          Guests browse dishes, leave Google reviews, and follow your socials —
+          no app download needed.
         </p>
 
         <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Button className="group h-12 gap-2 overflow-hidden rounded-full bg-green-700 px-7 text-sm font-semibold text-white transition-colors duration-300 hover:bg-green-800">
+          <Button
+            render={<Link href="/login" />}
+            nativeButton={false}
+            className="group relative h-12 gap-2 overflow-hidden rounded-full bg-green-700 px-7 text-sm font-semibold text-white transition-colors duration-300 hover:bg-green-800"
+          >
             <span
               aria-hidden
               className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-500 group-hover:translate-x-full"
             />
-            Get Started with NovaDeck
+            Get started
             <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-0.5" />
           </Button>
         </div>

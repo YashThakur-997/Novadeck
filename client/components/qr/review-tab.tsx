@@ -110,7 +110,7 @@ export default function ReviewTab({ restaurant }: ReviewTabProps) {
                   className={cn(
                     "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
                     isSelected
-                      ? "border-primary bg-primary text-primary-foreground"
+                      ? "border-[var(--accent)] bg-[var(--accent)] text-white"
                       : "border-border bg-background text-foreground hover:bg-muted"
                   )}
                 >
@@ -140,7 +140,7 @@ export default function ReviewTab({ restaurant }: ReviewTabProps) {
             </div>
             <button
               onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/80"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[var(--accent)]"
             >
               {copied ? <Check size={14} /> : <Copy size={14} />}
               {copied ? "Copied!" : "Copy review"}

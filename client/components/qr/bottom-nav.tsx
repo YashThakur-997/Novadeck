@@ -30,7 +30,7 @@ export default function BottomNav({ active, onChange }: BottomNavProps) {
               className={cn(
                 "flex flex-col items-center gap-1 px-4 py-1 text-xs font-medium transition-colors",
                 isActive
-                  ? "text-primary"
+                  ? "text-[var(--accent)]"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >

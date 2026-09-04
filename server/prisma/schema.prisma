@@ -1,0 +1,74 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------------------------------
+// TENANT MODEL (The Restaurant)
+// ------------------------------------------------------
+model Restaurant {
+  id            String   @id @default(uuid())
+  slug          String   @unique // Captured from the QR URL (e.g., 'tasty-bites')
+  name          String
+  
+  // JSONB fields for flexible data that doesn't need strict relational mapping
+  themeConfig   Json?    // e.g., { primaryColor: "#FF0000", font: "Inter" }
+  socialLinks   Json?    // e.g., { googleReviewId: "...", instagram: "..." }
+  
+  isActive      Boolean  @default(true)
+
+  // Relations
+  categories    Category[]
+  items         MenuItem[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// ------------------------------------------------------
+// MENU STRUCTURE
+// ------------------------------------------------------
+model Category {
+  id           String     @id @default(uuid())
+  name         String     // e.g., "Starters", "Main Course"
+  sortOrder    Int        @default(0) // Allows owners to reorder categories
+
+  // Strict relation to the tenant
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  
+  items        MenuItem[]
+
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  // Indexing by tenant makes fetching a specific restaurant's categories instant
+  @@index([restaurantId]) 
+}
+
+model MenuItem {
+  id           String     @id @default(uuid())
+  name         String
+  description  String?
+  price        Decimal    @db.Decimal(10, 2) // Always use Decimal for currency
+  imageUrl     String?
+  isAvailable  Boolean    @default(true)     // Easy toggle for sold-out items
+
+  // Relation to Category
+  categoryId   String
+  category     Category   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  // Redundant but necessary relation to Tenant for Row-Level security and fast fetching
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([restaurantId])
+  @@index([categoryId])
+}

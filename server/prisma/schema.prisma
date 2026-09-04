@@ -4,12 +4,10 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
-// ------------------------------------------------------
+
 // TENANT MODEL (The Restaurant)
-// ------------------------------------------------------
 model Restaurant {
   id            String   @id @default(uuid())
   slug          String   @unique // Captured from the QR URL (e.g., 'tasty-bites')
@@ -29,9 +27,8 @@ model Restaurant {
   updatedAt     DateTime @updatedAt
 }
 
-// ------------------------------------------------------
+
 // MENU STRUCTURE
-// ------------------------------------------------------
 model Category {
   id           String     @id @default(uuid())
   name         String     // e.g., "Starters", "Main Course"

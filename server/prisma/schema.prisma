@@ -6,6 +6,25 @@ datasource db {
   provider = "postgresql"
 }
 
+enum Role {
+  ADMIN
+  CLIENT
+}
+
+// AUTH / USER MODEL
+model User {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  passwordHash   String
+  role           Role      @default(CLIENT)
+
+  // Only CLIENT users have a restaurant
+  restaurantId   String?   @unique
+  restaurant     Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
 
 // TENANT MODEL (The Restaurant)
 model Restaurant {
@@ -20,6 +39,7 @@ model Restaurant {
   isActive      Boolean  @default(true)
 
   // Relations
+  user          User?
   categories    Category[]
   items         MenuItem[]
 

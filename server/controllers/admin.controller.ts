@@ -1,4 +1,5 @@
 import { Response } from "express";
+import type { Prisma } from "@prisma/client";
 import prisma from "../utils/prisma";
 import { hashPassword } from "../utils/auth";
 import { AuthRequest } from "../middleware/auth";
@@ -27,7 +28,7 @@ export const createClient = async (req: AuthRequest, res: Response) => {
 
     const passwordHash = await hashPassword(password);
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const restaurant = await tx.restaurant.create({
         data: { name: restaurantName, slug },
       });

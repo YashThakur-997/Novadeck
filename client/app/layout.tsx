@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "NovaDeck — Digital menus for restaurants",
+  title: "VyntraSaaS — Digital menus for restaurants",
   description:
     "Turn your restaurant's table QR codes into a beautiful digital menu. Guests browse dishes, leave Google reviews, and follow your socials.",
 };

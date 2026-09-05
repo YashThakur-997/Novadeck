@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import LoginForm from "@/components/dashboard/login-form";
 
 export const metadata: Metadata = {
-  title: "Sign in | NovaDeck",
+  title: "Sign in | VyntraSaaS",
 };
 
 export default function LoginPage() {

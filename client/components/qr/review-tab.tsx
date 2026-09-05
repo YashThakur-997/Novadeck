@@ -17,6 +17,7 @@ export default function ReviewTab({ restaurant }: ReviewTabProps) {
   const [hovered, setHovered] = useState(0);
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
   const [copied, setCopied] = useState(false);
+  const [posted, setPosted] = useState(false);
 
   const allItems = useMemo(
     () => restaurant.categories.flatMap((c) => c.items),
@@ -49,6 +50,19 @@ export default function ReviewTab({ restaurant }: ReviewTabProps) {
     } catch {
       // clipboard unavailable
     }
+  };
+
+  const handlePost = async () => {
+    if (!reviewText || !googleReviewUrl) return;
+    try {
+      await navigator.clipboard.writeText(reviewText);
+    } catch {
+      // clipboard unavailable; still open the Google review page
+    }
+    window.open(googleReviewUrl, "_blank", "noopener,noreferrer");
+    setPosted(true);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   const googleReviewUrl = restaurant.socialLinks?.googleReviewId
@@ -140,28 +154,30 @@ export default function ReviewTab({ restaurant }: ReviewTabProps) {
             </div>
             <button
               onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[var(--accent)]"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
             >
               {copied ? <Check size={14} /> : <Copy size={14} />}
-              {copied ? "Copied!" : "Copy review"}
+              {copied ? "Copied!" : "Copy"}
             </button>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-card-foreground">
             {reviewText}
           </p>
+          {googleReviewUrl && (
+            <button
+              onClick={handlePost}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 py-3 text-sm font-medium text-white transition-colors hover:brightness-95"
+            >
+              <ExternalLink size={16} />
+              Post review on Google
+            </button>
+          )}
+          {posted && (
+            <p className="mt-3 text-center text-sm text-muted-foreground">
+              Review copied! Paste it into the Google box and hit Post.
+            </p>
+          )}
         </div>
-      )}
-
-      {googleReviewUrl && (
-        <a
-          href={googleReviewUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex w-full items-center justify-center gap-2 rounded-full border border-border py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-        >
-          <ExternalLink size={16} />
-          Open Google Reviews
-        </a>
       )}
     </div>
   );

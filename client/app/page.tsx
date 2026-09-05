@@ -36,7 +36,7 @@ export default function Home() {
         </h1>
 
         <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-zinc-500 sm:text-lg">
-          NovaDeck turns your table QR codes into a beautiful digital menu.
+          VyntraSaaS turns your table QR codes into a beautiful digital menu.
           Guests browse dishes, leave Google reviews, and follow your socials —
           no app download needed.
         </p>

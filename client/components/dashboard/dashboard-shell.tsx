@@ -17,6 +17,7 @@ interface DashboardShellProps {
   navItems: ShellNavItem[]
   activeId: string
   onNavigate: (id: string) => void
+  embedded?: boolean
   children: ReactNode
 }
 
@@ -25,6 +26,7 @@ export default function DashboardShell({
   navItems,
   activeId,
   onNavigate,
+  embedded,
   children,
 }: DashboardShellProps) {
   const router = useRouter()
@@ -50,14 +52,19 @@ export default function DashboardShell({
 
   const handleLogout = () => {
     logout()
-    router.replace("/login")
+    if (!embedded) router.replace("/login")
   }
 
   return (
-    <div className="min-h-dvh bg-muted/40">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-border bg-background md:flex">
+    <div className={cn("relative bg-muted/40", embedded ? "h-full" : "min-h-dvh")}>
+      <aside
+        className={cn(
+          "inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-border bg-background md:flex",
+          embedded ? "absolute" : "fixed"
+        )}
+      >
         <div className="px-6 py-5 text-lg font-bold tracking-tight">
-          NovaDeck
+          VyntraSaaS
         </div>
 
         <nav className="flex-1 space-y-1 px-3">
@@ -99,7 +106,7 @@ export default function DashboardShell({
 
       <div className="md:pl-60">
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background px-4 py-3 md:hidden">
-          <span className="font-bold tracking-tight">NovaDeck</span>
+          <span className="font-bold tracking-tight">VyntraSaaS</span>
           <span className="text-sm text-muted-foreground">{user.email}</span>
           <button
             onClick={handleLogout}

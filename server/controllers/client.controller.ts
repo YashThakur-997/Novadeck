@@ -1,5 +1,10 @@
 import { Response } from "express";
 import prisma from "../utils/prisma";
+import cloudinary, {
+  CLOUDINARY_API_KEY,
+  CLOUDINARY_API_SECRET,
+  CLOUDINARY_CLOUD_NAME,
+} from "../utils/cloudinary";
 import { AuthRequest } from "../middleware/auth";
 
 // ─── CATEGORIES ──────────────────────────────────────────
@@ -218,7 +223,13 @@ export const getRestaurantSettings = async (
   try {
     const restaurant = await prisma.restaurant.findUnique({
       where: { id: req.user!.restaurantId! },
-      select: { name: true, slug: true, themeConfig: true, socialLinks: true },
+      select: {
+        name: true,
+        slug: true,
+        imageUrl: true,
+        themeConfig: true,
+        socialLinks: true,
+      },
     });
 
     if (!restaurant) {
@@ -237,21 +248,59 @@ export const updateRestaurantSettings = async (
   res: Response
 ) => {
   try {
-    const { name, themeConfig, socialLinks } = req.body;
+    const { name, imageUrl, themeConfig, socialLinks } = req.body;
 
     const restaurant = await prisma.restaurant.update({
       where: { id: req.user!.restaurantId! },
       data: {
         ...(name !== undefined && { name }),
+        ...(imageUrl !== undefined && { imageUrl }),
         ...(themeConfig !== undefined && { themeConfig }),
         ...(socialLinks !== undefined && { socialLinks }),
       },
-      select: { name: true, slug: true, themeConfig: true, socialLinks: true },
+      select: {
+        name: true,
+        slug: true,
+        imageUrl: true,
+        themeConfig: true,
+        socialLinks: true,
+      },
     });
 
     return res.json(restaurant);
   } catch (error) {
     console.error("Error updating restaurant settings:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+// ─── IMAGE UPLOAD (Cloudinary signed upload) ──────────
+
+export const getUploadSignature = async (req: AuthRequest, res: Response) => {
+  try {
+    if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_API_KEY || !CLOUDINARY_API_SECRET) {
+      return res
+        .status(500)
+        .json({ error: "Cloudinary is not configured on the server" });
+    }
+
+    const folder = `novadeck/${req.user!.restaurantId}`;
+    const timestamp = Math.floor(Date.now() / 1000);
+
+    const signature = cloudinary.utils.api_sign_request(
+      { timestamp, folder },
+      CLOUDINARY_API_SECRET
+    );
+
+    return res.json({
+      cloudName: CLOUDINARY_CLOUD_NAME,
+      apiKey: CLOUDINARY_API_KEY,
+      timestamp: String(timestamp),
+      signature,
+      folder,
+    });
+  } catch (error) {
+    console.error("Error generating upload signature:", error);
     return res.status(500).json({ error: "Internal server error" });
   }
 };

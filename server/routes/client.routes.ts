@@ -11,12 +11,16 @@ import {
   deleteMenuItem,
   getRestaurantSettings,
   updateRestaurantSettings,
+  getUploadSignature,
 } from "../controllers/client.controller";
 
 const router = Router();
 
 router.use(authenticate);
 router.use(authorize("CLIENT"));
+
+// Image upload
+router.get("/upload-signature", getUploadSignature);
 
 // Restaurant settings
 router.get("/settings", getRestaurantSettings);

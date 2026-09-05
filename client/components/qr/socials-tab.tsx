@@ -20,38 +20,58 @@ export default function SocialsTab({ restaurant }: SocialsTabProps) {
 
   const available = links.filter((link) => socials[link.key]);
 
-  if (available.length === 0) {
-    return (
-      <p className="px-5 py-16 text-center text-sm text-muted-foreground">
-        No social links available yet.
-      </p>
-    );
-  }
-
   return (
-    <div className="space-y-3 px-5 py-4">
-      {available.map((link) => {
-        const Icon = link.icon;
-        const id = socials[link.key]!;
-        return (
-          <a
-            key={link.key}
-            href={link.url(id)}
-            target={link.key === "phone" || link.key === "email" ? undefined : "_blank"}
-            rel={link.key === "phone" || link.key === "email" ? undefined : "noopener noreferrer"}
-            className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-colors hover:bg-muted"
-          >
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-[var(--accent)]">
-              <Icon size={20} />
-            </span>
-            <span className="flex-1">
-              <span className="block font-semibold">{link.label}</span>
-              <span className="block truncate text-sm text-muted-foreground">{id}</span>
-            </span>
-            <ExternalLink size={16} className="text-muted-foreground" />
-          </a>
-        );
-      })}
+    <div className="px-20 py-4 space-y-8">
+      <div>
+        <h2 className="mb-3 flex items-center gap-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="h-px flex-1 bg-border" />
+          Connect with us
+          <span className="h-px flex-1 bg-border" />
+        </h2>
+        {available.length === 0 ? (
+          <p className="mt-4 text-center text-sm text-muted-foreground">
+            No social links available yet.
+          </p>
+        ) : (
+          <div className="mt-4 space-y-3 px-5">
+            {available.map((link) => {
+              const Icon = link.icon;
+              const id = socials[link.key]!;
+              return (
+                <a
+                  key={link.key}
+                  href={link.url(id)}
+                  target={
+                    link.key === "phone" || link.key === "email"
+                      ? undefined
+                      : "_blank"
+                  }
+                  rel={
+                    link.key === "phone" || link.key === "email"
+                      ? undefined
+                      : "noopener noreferrer"
+                  }
+                  className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3.5 transition-colors hover:bg-muted"
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-[var(--accent)]">
+                    <Icon size={18} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{link.label}</span>
+                    <span className="block truncate text-sm text-muted-foreground">
+                      {id}
+                    </span>
+                  </span>
+                  <ExternalLink
+                    size={15}
+                    className="shrink-0 text-muted-foreground"
+                  />
+                </a>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

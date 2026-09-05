@@ -1,28 +1,33 @@
 "use client"
 
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import {
   AtSign,
   Check,
+  Download,
   ExternalLink,
   Globe,
   Loader2,
   Mail,
   Palette,
   Phone,
+  Printer,
   QrCode,
   Star,
   ThumbsUp,
 } from "lucide-react"
+import { QRCodeCanvas } from "qrcode.react"
 import { useAuth } from "@/lib/auth-context"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import ImageUploader from "./image-uploader"
 
 interface RestaurantSettings {
   name: string
   slug: string
+  imageUrl: string | null
   themeConfig: { primaryColor?: string; font?: string } | null
   socialLinks: Record<string, string> | null
 }
@@ -50,6 +55,44 @@ export default function SettingsForm() {
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
+  const qrRef = useRef<HTMLCanvasElement>(null)
+
+  const menuUrl = `${process.env.NEXT_PUBLIC_BASE_URL ?? (typeof window !== "undefined" ? window.location.origin : "")}/${settings?.slug ?? ""}`
+
+  const downloadQr = () => {
+    const canvas = qrRef.current
+    if (!canvas || !settings) return
+    const link = document.createElement("a")
+    link.href = canvas.toDataURL("image/png")
+    link.download = `${settings.slug}-qr.png`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+  }
+
+  const printQr = () => {
+    const canvas = qrRef.current
+    if (!canvas || !settings) return
+    const win = window.open("", "_blank", "width=420,height=600")
+    if (!win) return
+    win.document.write(`
+      <html><head><title>QR menu - ${settings.name}</title>
+      <style>
+        body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; margin:0; padding:24px; text-align:center; }
+        img { width:240px; height:240px; }
+        h1 { font-size:20px; margin:0; }
+        p { margin:0; color:#555; font-size:13px; }
+      </style></head>
+      <body>
+        <img src="${canvas.toDataURL("image/png")}" alt="QR code" />
+        <h1>${settings.name}</h1>
+        <p>Scan to view our menu</p>
+        <p>${menuUrl}</p>
+        <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 300); };<\/script>
+      </body></html>
+    `)
+    win.document.close()
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -91,6 +134,7 @@ export default function SettingsForm() {
         method: "PATCH",
         body: JSON.stringify({
           name: settings.name,
+          imageUrl: settings.imageUrl,
           themeConfig: settings.themeConfig ?? {},
           socialLinks: settings.socialLinks ?? {},
         }),
@@ -143,6 +187,16 @@ export default function SettingsForm() {
         </CardHeader>
         <CardContent className="grid gap-4">
           <div className="space-y-2">
+            <Label>Restaurant image</Label>
+            <ImageUploader
+              value={settings.imageUrl}
+              onChange={(url) => update({ imageUrl: url })}
+            />
+            <p className="text-xs text-muted-foreground">
+              Shown as a cover photo at the top of your QR menu page.
+            </p>
+          </div>
+          <div className="space-y-2">
             <Label htmlFor="st-name">Restaurant name</Label>
             <Input
               id="st-name"
@@ -169,6 +223,25 @@ export default function SettingsForm() {
             <p className="text-xs text-muted-foreground">
               Point your table QR codes to this URL. Slug cannot be changed here.
             </p>
+          </div>
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-muted/30 p-4">
+            <div className="rounded-xl bg-white p-2 shadow-sm">
+              <QRCodeCanvas ref={qrRef} value={menuUrl} size={176} level="M" marginSize={2} />
+            </div>
+            <div className="text-center">
+              <p className="text-sm font-semibold">Scan to open your menu</p>
+              <p className="break-all text-xs text-muted-foreground">{menuUrl}</p>
+            </div>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={downloadQr}>
+                <Download size={14} />
+                Save image
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={printQr}>
+                <Printer size={14} />
+                Print
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>

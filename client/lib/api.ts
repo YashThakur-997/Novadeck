@@ -4,6 +4,7 @@ export interface Restaurant {
   id: string;
   slug: string;
   name: string;
+  imageUrl: string | null;
   themeConfig: { primaryColor?: string; font?: string } | null;
   socialLinks: Record<string, string> | null;
   isActive: boolean;

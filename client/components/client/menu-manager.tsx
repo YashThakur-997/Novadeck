@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import ImageUploader from "./image-uploader"
 import { cn } from "@/lib/utils"
 
 interface Item {
@@ -155,7 +156,7 @@ export default function MenuManager() {
         name: itemDraft.name,
         description: itemDraft.description || undefined,
         price: itemDraft.price,
-        imageUrl: itemDraft.imageUrl || undefined,
+        imageUrl: itemDraft.imageUrl || null,
         categoryId: itemDraft.categoryId,
         isAvailable: itemDraft.isAvailable,
       }
@@ -527,12 +528,10 @@ function DialogForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="it-img">Image URL (optional)</Label>
-        <Input
-          id="it-img"
-          value={draft.imageUrl ?? ""}
-          onChange={(e) => onChange({ imageUrl: e.target.value })}
-          placeholder="https://…"
+        <Label>Image</Label>
+        <ImageUploader
+          value={draft.imageUrl}
+          onChange={(url) => onChange({ imageUrl: url ?? "" })}
         />
       </div>
 

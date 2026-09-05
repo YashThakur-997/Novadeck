@@ -20,7 +20,7 @@ interface StoredAuth {
   user: AuthUser
 }
 
-interface AuthContextValue {
+export interface AuthContextValue {
   user: AuthUser | null
   loading: boolean
   login: (email: string, password: string) => Promise<AuthUser>
@@ -28,9 +28,11 @@ interface AuthContextValue {
   api: <T>(path: string, options?: RequestInit) => Promise<T>
 }
 
-const STORAGE_KEY = "novadeck_auth"
+const STORAGE_KEY = "vyntrasaas_auth"
 
 const AuthContext = createContext<AuthContextValue | null>(null)
+
+export { AuthContext }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<StoredAuth | null>(null)

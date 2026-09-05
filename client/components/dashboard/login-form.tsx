@@ -42,7 +42,7 @@ export default function LoginForm() {
     <div className="flex min-h-dvh items-center justify-center bg-muted/40 px-4">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">NovaDeck</h1>
+          <h1 className="text-2xl font-bold tracking-tight">VyntraSaaS</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Sign in to your workspace
           </p>

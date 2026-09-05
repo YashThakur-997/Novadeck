@@ -4,6 +4,8 @@
   "description": "",
   "main": "index.ts",
   "scripts": {
+    "postinstall": "prisma generate",
+    "build": "tsc",
     "test": "jest --verbose",
     "seed": "ts-node prisma/seed.ts",
     "start": "nodemon index.ts"

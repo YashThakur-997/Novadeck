@@ -3,6 +3,7 @@ import { Prisma, OrderStatus } from "@prisma/client";
 import prisma from "../utils/prisma";
 import { AuthRequest } from "../middleware/auth";
 import { buildInvoicePdf } from "../utils/invoice-pdf";
+import { buildFallbackInvoicePdf } from "../utils/invoice-pdf-fallback";
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 const ORDER_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY", "SERVED"];
@@ -218,7 +219,7 @@ export const createOrder = async (req: Request, res: Response) => {
 // ─── INVOICE PDF ─────────────────────────────────────────────────────
 
 export const renderInvoicePdf = async (session: InvoiceSession) => {
-  return buildInvoicePdf({
+  const data = {
     restaurantName: session.restaurant?.name || "Restaurant",
     invoiceNumber: `INV-${session.id.slice(0, 6).toUpperCase()}`,
     tableNumber: session.tableNumber,
@@ -239,7 +240,14 @@ export const renderInvoicePdf = async (session: InvoiceSession) => {
       })),
     })),
     billTotal: computeBillTotal(session),
-  });
+  };
+
+  try {
+    return await buildInvoicePdf(data);
+  } catch (error) {
+    console.warn("pdfkit invoice generation failed, using fallback:", error);
+    return buildFallbackInvoicePdf(data);
+  }
 };
 
 export const getInvoicePdf = async (req: Request, res: Response) => {
@@ -264,7 +272,8 @@ export const getInvoicePdf = async (req: Request, res: Response) => {
     return res.send(buffer);
   } catch (error) {
     console.error("Error generating invoice PDF:", error);
-    return res.status(500).json({ error: "Internal server error" });
+    const message = error instanceof Error ? `${error.message} :: ${error.stack?.split("\n")[1]?.trim() ?? ""}` : String(error);
+    return res.status(500).json({ error: "Internal server error", detail: message });
   }
 };
 
@@ -290,7 +299,8 @@ export const getClientInvoicePdf = async (req: AuthRequest, res: Response) => {
     return res.send(buffer);
   } catch (error) {
     console.error("Error generating invoice PDF:", error);
-    return res.status(500).json({ error: "Internal server error" });
+    const message = error instanceof Error ? `${error.message} :: ${error.stack?.split("\n")[1]?.trim() ?? ""}` : String(error);
+    return res.status(500).json({ error: "Internal server error", detail: message });
   }
 };
 

@@ -16,5 +16,5 @@ export default async function RestaurantPage({
     notFound();
   }
 
-  return <QRClientView restaurant={restaurant} />;
+  return <QRClientView restaurant={restaurant} showMenu={false} />;
 }

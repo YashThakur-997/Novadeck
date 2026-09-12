@@ -14,13 +14,20 @@ const tabs: { id: Tab; label: string; icon: typeof UtensilsCrossed }[] = [
 interface BottomNavProps {
   active: Tab;
   onChange: (tab: Tab) => void;
+  showMenu?: boolean;
 }
 
-export default function BottomNav({ active, onChange }: BottomNavProps) {
+export default function BottomNav({
+  active,
+  onChange,
+  showMenu = true,
+}: BottomNavProps) {
+  const visibleTabs = tabs.filter((tab) => showMenu || tab.id !== "menu");
+
   return (
     <nav className="fixed bottom-0 inset-x-0 z-50 border-t border-border bg-background/95 backdrop-blur-lg safe-area-pb">
       <div className="mx-auto flex max-w-sm items-center justify-around py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        {tabs.map((tab) => {
+        {visibleTabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = active === tab.id;
           return (

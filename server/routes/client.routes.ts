@@ -13,6 +13,14 @@ import {
   updateRestaurantSettings,
   getUploadSignature,
 } from "../controllers/client.controller";
+import {
+  listTables,
+  getTableSession,
+  updateOrder,
+  updateSession,
+  closeSession,
+  getClientInvoicePdf,
+} from "../controllers/order.controller";
 
 const router = Router();
 
@@ -37,5 +45,13 @@ router.get("/items", getMenuItems);
 router.post("/items", createMenuItem);
 router.patch("/items/:id", updateMenuItem);
 router.delete("/items/:id", deleteMenuItem);
+
+// Live tables / orders
+router.get("/tables", listTables);
+router.get("/tables/:sessionId", getTableSession);
+router.get("/tables/:sessionId/invoice.pdf", getClientInvoicePdf);
+router.patch("/tables/:sessionId/orders/:orderId", updateOrder);
+router.patch("/tables/:sessionId", updateSession);
+router.post("/tables/:sessionId/close", closeSession);
 
 export default router;

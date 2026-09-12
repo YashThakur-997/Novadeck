@@ -24,13 +24,21 @@ export default function ReviewTab({ restaurant }: ReviewTabProps) {
     [restaurant]
   );
 
+  const itemCategory = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const cat of restaurant.categories) {
+      for (const item of cat.items) map.set(item.id, cat.name);
+    }
+    return map;
+  }, [restaurant]);
+
   const reviewText = useMemo(() => {
     if (rating === 0) return "";
-    const names = allItems
+    const items = allItems
       .filter((i) => selectedItems.has(i.id))
-      .map((i) => i.name);
-    return generateReview(rating, names, restaurant.name);
-  }, [rating, selectedItems, allItems, restaurant.name]);
+      .map((i) => ({ name: i.name, category: itemCategory.get(i.id) ?? "" }));
+    return generateReview(rating, items, restaurant.name);
+  }, [rating, selectedItems, allItems, itemCategory, restaurant.name]);
 
   const toggleItem = (id: string) => {
     setSelectedItems((prev) => {

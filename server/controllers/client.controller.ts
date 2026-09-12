@@ -227,6 +227,7 @@ export const getRestaurantSettings = async (
         name: true,
         slug: true,
         imageUrl: true,
+        tableCount: true,
         themeConfig: true,
         socialLinks: true,
       },
@@ -248,13 +249,26 @@ export const updateRestaurantSettings = async (
   res: Response
 ) => {
   try {
-    const { name, imageUrl, themeConfig, socialLinks } = req.body;
+    const { name, imageUrl, themeConfig, socialLinks, tableCount } = req.body;
+
+    if (tableCount !== undefined) {
+      if (
+        !Number.isInteger(tableCount) ||
+        tableCount < 1 ||
+        tableCount > 200
+      ) {
+        return res
+          .status(400)
+          .json({ error: "Table count must be between 1 and 200" });
+      }
+    }
 
     const restaurant = await prisma.restaurant.update({
       where: { id: req.user!.restaurantId! },
       data: {
         ...(name !== undefined && { name }),
         ...(imageUrl !== undefined && { imageUrl }),
+        ...(tableCount !== undefined && { tableCount }),
         ...(themeConfig !== undefined && { themeConfig }),
         ...(socialLinks !== undefined && { socialLinks }),
       },
@@ -262,6 +276,7 @@ export const updateRestaurantSettings = async (
         name: true,
         slug: true,
         imageUrl: true,
+        tableCount: true,
         themeConfig: true,
         socialLinks: true,
       },

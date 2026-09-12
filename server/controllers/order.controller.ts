@@ -1,0 +1,511 @@
+import { Request, Response } from "express";
+import { Prisma, OrderStatus } from "@prisma/client";
+import prisma from "../utils/prisma";
+import { AuthRequest } from "../middleware/auth";
+import { buildInvoicePdf } from "../utils/invoice-pdf";
+
+const SIX_HOURS = 6 * 60 * 60 * 1000;
+const ORDER_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY", "SERVED"];
+
+const SESSION_INCLUDE = {
+  orders: {
+    orderBy: { createdAt: "asc" },
+    include: { items: true },
+  },
+} satisfies Prisma.TableSessionInclude;
+
+type SessionWithOrders = Prisma.TableSessionGetPayload<{ include: typeof SESSION_INCLUDE }>;
+
+const INVOICE_INCLUDE = {
+  orders: {
+    orderBy: { createdAt: "asc" },
+    include: { items: true },
+  },
+  restaurant: { select: { name: true } },
+} satisfies Prisma.TableSessionInclude;
+
+type InvoiceSession = SessionWithOrders & { restaurant?: { name: string } | null };
+
+const computeBillTotal = (session: SessionWithOrders) => {
+  const total = session.orders.reduce((sum, order) => {
+    return sum + order.items.reduce((s, item) => s + Number(item.price) * item.quantity, 0);
+  }, 0);
+  return total.toFixed(2);
+};
+
+const serializeSession = (session: SessionWithOrders) => ({ ...session, billTotal: computeBillTotal(session) });
+
+// ─── PUBLIC (customer) ───────────────────────────────────────────────
+
+export const getTableAvailability = async (req: Request, res: Response) => {
+  try {
+    const slug = req.params.slug as string;
+
+    const restaurant = await prisma.restaurant.findUnique({
+      where: { slug, isActive: true },
+    });
+    if (!restaurant) {
+      return res.status(404).json({ error: "Restaurant not found" });
+    }
+
+    const occupied = await prisma.tableSession.findMany({
+      where: {
+        restaurantId: restaurant.id,
+        status: "OPEN",
+        startedAt: { gte: new Date(Date.now() - SIX_HOURS) },
+      },
+      select: { tableNumber: true },
+    });
+    const occupiedNumbers = occupied.map((o) => o.tableNumber);
+
+    const tables = Array.from({ length: restaurant.tableCount }, (_, i) => {
+      const number = i + 1;
+      return { number, available: !occupiedNumbers.includes(number) };
+    });
+
+    return res.json({
+      tableCount: restaurant.tableCount,
+      tables,
+      available: tables.filter((t) => t.available).map((t) => t.number),
+      occupied: occupiedNumbers.sort((a, b) => a - b),
+    });
+  } catch (error) {
+    console.error("Error fetching table availability:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const createOrJoinSession = async (req: Request, res: Response) => {
+  try {
+    const slug = req.params.slug as string;
+    const tableNumber = Number(req.body.tableNumber);
+
+    const restaurant = await prisma.restaurant.findUnique({ where: { slug } });
+    if (!restaurant) {
+      return res.status(404).json({ error: "Restaurant not found" });
+    }
+
+    const tableCount = restaurant.tableCount ?? 20;
+    if (!Number.isInteger(tableNumber) || tableNumber < 1 || tableNumber > tableCount) {
+      return res.status(400).json({
+        error: `Please choose a table between 1 and ${tableCount}`,
+      });
+    }
+
+    const existing = await prisma.tableSession.findFirst({
+      where: {
+        restaurantId: restaurant.id,
+        tableNumber,
+        status: "OPEN",
+        startedAt: { gte: new Date(Date.now() - SIX_HOURS) },
+      },
+      select: { id: true },
+    });
+
+    if (existing) {
+      return res.status(409).json({
+        error: "That table is already taken. Please pick another one.",
+      });
+    }
+
+    const session = await prisma.tableSession.create({
+      data: { tableNumber, restaurantId: restaurant.id },
+      include: SESSION_INCLUDE,
+    });
+
+    return res.status(201).json({ session: serializeSession(session) });
+  } catch (error) {
+    console.error("Error creating/joining session:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const getSession = async (req: Request, res: Response) => {
+  try {
+    const slug = req.params.slug as string;
+    const sessionId = req.params.sessionId as string;
+
+    const session = await prisma.tableSession.findFirst({
+      where: { id: sessionId, restaurant: { slug } },
+      include: SESSION_INCLUDE,
+    });
+
+    if (!session) {
+      return res.status(404).json({ error: "Session not found" });
+    }
+
+    if (Date.now() - session.startedAt.getTime() > SIX_HOURS) {
+      return res.status(410).json({ error: "Session expired" });
+    }
+
+    return res.json({ session: serializeSession(session) });
+  } catch (error) {
+    console.error("Error fetching session:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const createOrder = async (req: Request, res: Response) => {
+  try {
+    const slug = req.params.slug as string;
+    const { sessionId, items, note } = req.body;
+
+    if (typeof sessionId !== "string" || !sessionId) {
+      return res.status(400).json({ error: "Session id is required" });
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: "Order must include at least one item" });
+    }
+
+    const qtyMap = new Map<string, number>();
+    for (const item of items) {
+      const id = item?.menuItemId;
+      const quantity = Number(item?.quantity);
+      if (typeof id !== "string" || !Number.isInteger(quantity) || quantity < 1) {
+        return res.status(400).json({ error: "Each item must have a valid menuItemId and quantity" });
+      }
+      qtyMap.set(id, (qtyMap.get(id) ?? 0) + quantity);
+    }
+
+    const session = await prisma.tableSession.findFirst({
+      where: { id: sessionId, status: "OPEN", restaurant: { slug } },
+    });
+    if (!session) {
+      return res.status(404).json({ error: "Session not found or already closed" });
+    }
+
+    const menuItems = await prisma.menuItem.findMany({
+      where: { id: { in: [...qtyMap.keys()] }, restaurantId: session.restaurantId, isAvailable: true },
+    });
+
+    if (menuItems.length !== qtyMap.size) {
+      return res.status(400).json({ error: "One or more items are not available" });
+    }
+
+    const order = await prisma.order.create({
+      data: {
+        sessionId: session.id,
+        restaurantId: session.restaurantId,
+        note: note ?? undefined,
+        items: {
+          create: menuItems.map((item) => ({
+            menuItemId: item.id,
+            name: item.name,
+            price: item.price,
+            quantity: qtyMap.get(item.id)!,
+          })),
+        },
+      },
+      include: { items: true },
+    });
+
+    const updatedSession = await prisma.tableSession.findFirst({
+      where: { id: session.id },
+      include: SESSION_INCLUDE,
+    });
+
+    return res.status(201).json({
+      order,
+      billTotal: updatedSession ? computeBillTotal(updatedSession) : "0.00",
+    });
+  } catch (error) {
+    console.error("Error creating order:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+// ─── INVOICE PDF ─────────────────────────────────────────────────────
+
+export const renderInvoicePdf = async (session: InvoiceSession) => {
+  return buildInvoicePdf({
+    restaurantName: session.restaurant?.name || "Restaurant",
+    invoiceNumber: `INV-${session.id.slice(0, 6).toUpperCase()}`,
+    tableNumber: session.tableNumber,
+    customerName: session.customerName,
+    customerWhatsApp: session.customerWhatsApp,
+    startedAt: session.startedAt,
+    closedAt: session.closedAt,
+    paymentMethod: session.paymentMethod,
+    paymentReceived: session.paymentReceived,
+    orders: session.orders.map((order) => ({
+      id: order.id,
+      status: order.status,
+      createdAt: order.createdAt,
+      items: order.items.map((item) => ({
+        name: item.name,
+        price: Number(item.price),
+        quantity: item.quantity,
+      })),
+    })),
+    billTotal: computeBillTotal(session),
+  });
+};
+
+export const getInvoicePdf = async (req: Request, res: Response) => {
+  try {
+    const slug = req.params.slug as string;
+    const sessionId = req.params.sessionId as string;
+
+    const session = await prisma.tableSession.findFirst({
+      where: { id: sessionId, restaurant: { slug } },
+      include: INVOICE_INCLUDE,
+    });
+
+    if (!session) {
+      return res.status(404).json({ error: "Session not found" });
+    }
+
+    const buffer = await renderInvoicePdf(session);
+    res.set({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="invoice-${slug}-table-${session.tableNumber}.pdf"`,
+    });
+    return res.send(buffer);
+  } catch (error) {
+    console.error("Error generating invoice PDF:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const getClientInvoicePdf = async (req: AuthRequest, res: Response) => {
+  try {
+    const restaurantId = req.user!.restaurantId!;
+    const sessionId = req.params.sessionId as string;
+
+    const session = await prisma.tableSession.findFirst({
+      where: { id: sessionId, restaurantId },
+      include: INVOICE_INCLUDE,
+    });
+
+    if (!session) {
+      return res.status(404).json({ error: "Session not found" });
+    }
+
+    const buffer = await renderInvoicePdf(session);
+    res.set({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="invoice-table-${session.tableNumber}.pdf"`,
+    });
+    return res.send(buffer);
+  } catch (error) {
+    console.error("Error generating invoice PDF:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+// ─── RECEPTION (authenticated CLIENT) ────────────────────────────────
+
+export const listTables = async (req: AuthRequest, res: Response) => {
+  try {
+    const restaurantId = req.user!.restaurantId!;
+
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const sessions = await prisma.tableSession.findMany({
+      where: {
+        restaurantId,
+        OR: [
+          { status: "OPEN" },
+          { status: "CLOSED", closedAt: { gte: startOfToday } },
+        ],
+      },
+      include: SESSION_INCLUDE,
+      orderBy: { createdAt: "desc" },
+    });
+
+    const tables = sessions.map((session) => {
+      const latestActivity = session.orders.length
+        ? session.orders[session.orders.length - 1].createdAt
+        : session.createdAt;
+      return {
+        id: session.id,
+        tableNumber: session.tableNumber,
+        customerName: session.customerName,
+        status: session.status,
+        createdAt: session.createdAt,
+        orderCount: session.orders.length,
+        billTotal: computeBillTotal(session),
+        paymentReceived: session.paymentReceived,
+        latestActivity,
+      };
+    });
+
+    return res.json({ tables });
+  } catch (error) {
+    console.error("Error listing tables:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const getTableSession = async (req: AuthRequest, res: Response) => {
+  try {
+    const restaurantId = req.user!.restaurantId!;
+    const sessionId = req.params.sessionId as string;
+
+    const session = await prisma.tableSession.findFirst({
+      where: { id: sessionId, restaurantId },
+      include: SESSION_INCLUDE,
+    });
+
+    if (!session) {
+      return res.status(404).json({ error: "Session not found" });
+    }
+
+    return res.json({ session: serializeSession(session) });
+  } catch (error) {
+    console.error("Error fetching table session:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const updateOrder = async (req: AuthRequest, res: Response) => {
+  try {
+    const restaurantId = req.user!.restaurantId!;
+    const { sessionId, orderId } = req.params as { sessionId: string; orderId: string };
+    const { status, note } = req.body;
+
+    const session = await prisma.tableSession.findFirst({ where: { id: sessionId, restaurantId } });
+    if (!session) {
+      return res.status(404).json({ error: "Session not found" });
+    }
+
+    const order = await prisma.order.findFirst({ where: { id: orderId, sessionId } });
+    if (!order) {
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    const data: { status?: OrderStatus; note?: string | null } = {};
+    if (status !== undefined) {
+      if (!ORDER_STATUSES.includes(status)) {
+        return res.status(400).json({ error: "Invalid order status" });
+      }
+      data.status = status;
+    }
+    if (note !== undefined) {
+      data.note = note ?? null;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({ error: "Nothing to update" });
+    }
+
+    const updated = await prisma.order.update({
+      where: { id: orderId },
+      data,
+      include: { items: true },
+    });
+
+    return res.json({ order: updated });
+  } catch (error) {
+    console.error("Error updating order:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const updateSession = async (req: AuthRequest, res: Response) => {
+  try {
+    const restaurantId = req.user!.restaurantId!;
+    const sessionId = req.params.sessionId as string;
+    const { customerName, customerWhatsApp, paymentMethod, paymentReceived, note } = req.body;
+
+    const session = await prisma.tableSession.findFirst({ where: { id: sessionId, restaurantId } });
+    if (!session) {
+      return res.status(404).json({ error: "Session not found" });
+    }
+
+    const data: {
+      customerName?: string | null;
+      customerWhatsApp?: string | null;
+      paymentMethod?: string | null;
+      paymentReceived?: boolean;
+      paymentReceivedAt?: Date | null;
+      status?: "CLOSED";
+      closedAt?: Date | null;
+      note?: string | null;
+    } = {};
+
+    if (customerName !== undefined) data.customerName = customerName ?? null;
+    if (customerWhatsApp !== undefined) data.customerWhatsApp = customerWhatsApp ?? null;
+    if (paymentMethod !== undefined) data.paymentMethod = paymentMethod ?? null;
+    if (paymentReceived !== undefined) {
+      data.paymentReceived = Boolean(paymentReceived);
+      data.paymentReceivedAt = paymentReceived ? new Date() : null;
+      // Payment received → session immediately closes and the table frees up.
+      if (paymentReceived) {
+        data.status = "CLOSED";
+        data.closedAt = new Date();
+      }
+    }
+    if (note !== undefined) data.note = note ?? null;
+
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({ error: "Nothing to update" });
+    }
+
+    await prisma.tableSession.update({ where: { id: sessionId }, data });
+
+    const full = await prisma.tableSession.findFirst({
+      where: { id: sessionId },
+      include: SESSION_INCLUDE,
+    });
+
+    if (!full) {
+      return res.status(404).json({ error: "Session not found" });
+    }
+
+    return res.json({ session: serializeSession(full) });
+  } catch (error) {
+    console.error("Error updating session:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const closeSession = async (req: AuthRequest, res: Response) => {
+  try {
+    const restaurantId = req.user!.restaurantId!;
+    const sessionId = req.params.sessionId as string;
+    const { customerName, customerWhatsApp, paymentMethod } = req.body ?? {};
+
+    const session = await prisma.tableSession.findFirst({ where: { id: sessionId, restaurantId } });
+    if (!session) {
+      return res.status(404).json({ error: "Session not found" });
+    }
+
+    const data: {
+      status?: "CLOSED";
+      closedAt?: Date;
+      paymentReceived?: boolean;
+      paymentReceivedAt?: Date;
+      customerName?: string | null;
+      customerWhatsApp?: string | null;
+      paymentMethod?: string | null;
+    } = {
+      status: "CLOSED",
+      closedAt: new Date(),
+      paymentReceived: true,
+      paymentReceivedAt: new Date(),
+    };
+
+    if (customerName !== undefined) data.customerName = customerName ?? null;
+    if (customerWhatsApp !== undefined) data.customerWhatsApp = customerWhatsApp ?? null;
+    if (paymentMethod !== undefined) data.paymentMethod = paymentMethod ?? null;
+
+    await prisma.tableSession.update({ where: { id: sessionId }, data });
+
+    const full = await prisma.tableSession.findFirst({
+      where: { id: sessionId },
+      include: SESSION_INCLUDE,
+    });
+
+    if (!full) {
+      return res.status(404).json({ error: "Session not found" });
+    }
+
+    return res.json({ session: serializeSession(full) });
+  } catch (error) {
+    console.error("Error closing session:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};

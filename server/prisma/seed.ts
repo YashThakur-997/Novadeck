@@ -10,6 +10,9 @@ async function main() {
   console.log("Seeding database...");
 
   // Clean existing data
+  await prisma.orderItem.deleteMany();
+  await prisma.order.deleteMany();
+  await prisma.tableSession.deleteMany();
   await prisma.menuItem.deleteMany();
   await prisma.category.deleteMany();
   await prisma.user.deleteMany();
@@ -31,6 +34,7 @@ async function main() {
     data: {
       name: "Tasty Bites",
       slug: "tasty-bites",
+      tableCount: 12,
       themeConfig: { primaryColor: "#FF5733", font: "Inter" },
       socialLinks: { instagram: "tastybites", googleReviewId: "abc123" },
     },
@@ -76,6 +80,7 @@ async function main() {
     data: {
       name: "Spice Garden",
       slug: "spice-garden",
+      tableCount: 16,
       themeConfig: { primaryColor: "#28A745", font: "Poppins" },
       socialLinks: { instagram: "spicegarden", facebook: "spicegardenofficial" },
     },

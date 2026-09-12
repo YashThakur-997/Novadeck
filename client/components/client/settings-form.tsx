@@ -28,6 +28,7 @@ interface RestaurantSettings {
   name: string
   slug: string
   imageUrl: string | null
+  tableCount: number
   themeConfig: { primaryColor?: string; font?: string } | null
   socialLinks: Record<string, string> | null
 }
@@ -56,27 +57,32 @@ export default function SettingsForm() {
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const qrRef = useRef<HTMLCanvasElement>(null)
+  const reviewQrRef = useRef<HTMLCanvasElement>(null)
 
-  const menuUrl = `${process.env.NEXT_PUBLIC_BASE_URL ?? (typeof window !== "undefined" ? window.location.origin : "")}/${settings?.slug ?? ""}`
+  const base =
+    process.env.NEXT_PUBLIC_BASE_URL ??
+    (typeof window !== "undefined" ? window.location.origin : "") ??
+    ""
+  const orderUrl = `${base}/${settings?.slug ?? ""}/order`
+  const reviewUrl = `${base}/${settings?.slug ?? ""}`
 
   const downloadQr = () => {
     const canvas = qrRef.current
     if (!canvas || !settings) return
     const link = document.createElement("a")
     link.href = canvas.toDataURL("image/png")
-    link.download = `${settings.slug}-qr.png`
+    link.download = `${settings.slug}-table-qr.png`
     document.body.appendChild(link)
     link.click()
     link.remove()
   }
 
-  const printQr = () => {
-    const canvas = qrRef.current
+  const printQr = (canvas: HTMLCanvasElement | null) => {
     if (!canvas || !settings) return
     const win = window.open("", "_blank", "width=420,height=600")
     if (!win) return
     win.document.write(`
-      <html><head><title>QR menu - ${settings.name}</title>
+      <html><head><title>QR - ${settings.name}</title>
       <style>
         body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; margin:0; padding:24px; text-align:center; }
         img { width:240px; height:240px; }
@@ -86,8 +92,8 @@ export default function SettingsForm() {
       <body>
         <img src="${canvas.toDataURL("image/png")}" alt="QR code" />
         <h1>${settings.name}</h1>
-        <p>Scan to view our menu</p>
-        <p>${menuUrl}</p>
+        <p>Scan to pick your table</p>
+        <p>${orderUrl}</p>
         <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 300); };<\/script>
       </body></html>
     `)
@@ -135,6 +141,7 @@ export default function SettingsForm() {
         body: JSON.stringify({
           name: settings.name,
           imageUrl: settings.imageUrl,
+          tableCount: settings.tableCount,
           themeConfig: settings.themeConfig ?? {},
           socialLinks: settings.socialLinks ?? {},
         }),
@@ -153,7 +160,7 @@ export default function SettingsForm() {
     return (
       <p className="flex items-center gap-2 py-16 text-sm text-muted-foreground">
         <Loader2 size={18} className="animate-spin" />
-        Loading settings…
+        Loading settingsâ€¦
       </p>
     )
   }
@@ -205,44 +212,129 @@ export default function SettingsForm() {
             />
           </div>
           <div className="space-y-2">
-            <Label>QR menu URL</Label>
+            <Label htmlFor="st-count">Number of tables</Label>
+            <Input
+              id="st-count"
+              type="number"
+              min={1}
+              max={200}
+              value={settings.tableCount}
+              onChange={(e) =>
+                update({
+                  tableCount: Math.max(1, Math.min(200, Number(e.target.value) || 1)),
+                })
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              Customers pick their seat from these on the table QR. Occupied
+              tables are hidden until the guests leave.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label>Table QR URL</Label>
             <div className="flex items-center gap-2">
               <div className="flex h-10 flex-1 items-center gap-2 rounded-2xl border border-border bg-muted/50 px-3 text-sm text-muted-foreground">
                 <QrCode size={16} className="shrink-0" />
-                /{settings.slug}
+                /{settings.slug}/order
               </div>
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => window.open(`/${settings.slug}`, "_blank")}
+                onClick={() => window.open(`/${settings.slug}/order`, "_blank")}
               >
                 <ExternalLink size={15} />
                 Open
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Point your table QR codes to this URL. Slug cannot be changed here.
+              Put this on tables. Guests scan, pick their table, and order.
             </p>
           </div>
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-muted/30 p-4">
-            <div className="rounded-xl bg-white p-2 shadow-sm">
-              <QRCodeCanvas ref={qrRef} value={menuUrl} size={176} level="M" marginSize={2} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-muted/30 p-4">
+              <div className="rounded-xl bg-white p-2 shadow-sm">
+                <QRCodeCanvas
+                  ref={qrRef}
+                  value={orderUrl}
+                  size={176}
+                  level="M"
+                  marginSize={2}
+                />
+              </div>
+              <div className="text-center">
+                <p className="text-sm font-semibold">Table QR</p>
+                <p className="break-all text-xs text-muted-foreground">
+                  {orderUrl}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={downloadQr}>
+                  <Download size={14} />
+                  Save image
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => printQr(qrRef.current)}
+                >
+                  <Printer size={14} />
+                  Print
+                </Button>
+              </div>
             </div>
-            <div className="text-center">
-              <p className="text-sm font-semibold">Scan to open your menu</p>
-              <p className="break-all text-xs text-muted-foreground">{menuUrl}</p>
-            </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={downloadQr}>
-                <Download size={14} />
-                Save image
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={printQr}>
-                <Printer size={14} />
-                Print
-              </Button>
+
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-muted/30 p-4">
+              <div className="rounded-xl bg-white p-2 shadow-sm">
+                <QRCodeCanvas
+                  ref={reviewQrRef}
+                  value={reviewUrl}
+                  size={176}
+                  level="M"
+                  marginSize={2}
+                />
+              </div>
+              <div className="text-center">
+                <p className="text-sm font-semibold">Review QR</p>
+                <p className="break-all text-xs text-muted-foreground">
+                  {reviewUrl}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const canvas = reviewQrRef.current
+                    if (!canvas || !settings) return
+                    const link = document.createElement("a")
+                    link.href = canvas.toDataURL("image/png")
+                    link.download = `${settings.slug}-review-qr.png`
+                    document.body.appendChild(link)
+                    link.click()
+                    link.remove()
+                  }}
+                >
+                  <Download size={14} />
+                  Save image
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => printQr(reviewQrRef.current)}
+                >
+                  <Printer size={14} />
+                  Print
+                </Button>
+              </div>
             </div>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Use the Table QR on tables, and the Review QR at the counter for
+            feedback.
+          </p>
         </CardContent>
       </Card>
 

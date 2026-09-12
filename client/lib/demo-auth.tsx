@@ -76,6 +76,7 @@ const settingsRef = {
   name: "Tasty Bites",
   slug: "tasty-bites",
   imageUrl: null as string | null,
+  tableCount: 12,
   themeConfig: { primaryColor: "#16a34a" },
   socialLinks: {
     instagram: "@tastybites",

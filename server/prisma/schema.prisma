@@ -11,6 +11,19 @@ enum Role {
   CLIENT
 }
 
+enum OrderStatus {
+  RECEIVED
+  CONFIRMED
+  PREPARING
+  READY
+  SERVED
+}
+
+enum SessionStatus {
+  OPEN
+  CLOSED
+}
+
 // AUTH / USER MODEL
 model User {
   id             String    @id @default(uuid())
@@ -32,6 +45,7 @@ model Restaurant {
   slug          String   @unique // Captured from the QR URL (e.g., 'tasty-bites')
   name          String
   imageUrl      String?  // Cover photo shown at the top of the QR menu page
+  tableCount    Int      @default(20) // Number of physical tables customers pick from
   
   // JSONB fields for flexible data that doesn't need strict relational mapping
   themeConfig   Json?    // e.g., { primaryColor: "#FF0000", font: "Inter" }
@@ -43,6 +57,8 @@ model Restaurant {
   user          User?
   categories    Category[]
   items         MenuItem[]
+  sessions      TableSession[]
+  orders        Order[]
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -89,4 +105,64 @@ model MenuItem {
 
   @@index([restaurantId])
   @@index([categoryId])
+}
+
+// TABLE SESSION (one customer stay at a table)
+model TableSession {
+  id                String        @id @default(uuid())
+  tableNumber       Int
+  status            SessionStatus @default(OPEN)
+  customerName      String?
+  customerWhatsApp  String?
+  paymentMethod     String? // CASH | CARD | UPI | OTHER
+  paymentReceived   Boolean       @default(false)
+  paymentReceivedAt DateTime?
+  note              String? // customer note / kitchen communication
+  startedAt         DateTime      @default(now())
+  closedAt          DateTime?
+
+  restaurantId String
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orders       Order[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([restaurantId])
+  @@index([restaurantId, status])
+  @@index([restaurantId, tableNumber, status])
+}
+
+// ORDER = one "round" placed by the customer during a session
+model Order {
+  id     String      @id @default(uuid())
+  status OrderStatus @default(RECEIVED)
+  note   String? // customer note / kitchen communication
+
+  sessionId String
+  session   TableSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  restaurantId String
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  items        OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sessionId])
+  @@index([restaurantId])
+}
+
+// ORDER ITEM = snapshot of name/price at order time
+model OrderItem {
+  id         String   @id @default(uuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String?
+  name       String
+  price      Decimal  @db.Decimal(10, 2)
+  quantity   Int
+  createdAt  DateTime @default(now())
+
+  @@index([orderId])
 }

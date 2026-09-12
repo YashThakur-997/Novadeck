@@ -12,10 +12,16 @@ const DEFAULT_ACCENT = "#16a34a";
 
 interface QRClientViewProps {
   restaurant: Restaurant;
+  showMenu?: boolean;
 }
 
-export default function QRClientView({ restaurant }: QRClientViewProps) {
-  const [activeTab, setActiveTab] = useState<"menu" | "review" | "socials">("menu");
+export default function QRClientView({
+  restaurant,
+  showMenu = true,
+}: QRClientViewProps) {
+  const [activeTab, setActiveTab] = useState<"menu" | "review" | "socials">(
+    showMenu ? "menu" : "review"
+  );
 
   const accent = restaurant.themeConfig?.primaryColor ?? DEFAULT_ACCENT;
 
@@ -37,9 +43,6 @@ export default function QRClientView({ restaurant }: QRClientViewProps) {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-sm items-center gap-3 px-5 pb-5">
-            {/* <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-lg">
-              <UtensilsCrossed size={18} strokeWidth={2.2} />
-            </span> */}
             <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight text-white drop-shadow-sm">
               {restaurant.name}
             </h1>
@@ -47,9 +50,6 @@ export default function QRClientView({ restaurant }: QRClientViewProps) {
         </div>
       ) : (
         <div className="mx-auto flex max-w-sm items-center gap-2.5 border-b border-border bg-background px-5 py-4">
-          {/* <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-white">
-            <UtensilsCrossed size={16} strokeWidth={2.2} />
-          </span> */}
           <h1 className="truncate text-lg font-bold tracking-tight">
             {restaurant.name}
           </h1>
@@ -57,12 +57,12 @@ export default function QRClientView({ restaurant }: QRClientViewProps) {
       )}
 
       <div className="mx-auto max-w-sm bg-background">
-        {activeTab === "menu" && <MenuTab restaurant={restaurant} />}
+        {showMenu && activeTab === "menu" && <MenuTab restaurant={restaurant} />}
         {activeTab === "review" && <ReviewTab restaurant={restaurant} />}
         {activeTab === "socials" && <SocialsTab restaurant={restaurant} />}
       </div>
 
-      <BottomNav active={activeTab} onChange={setActiveTab} />
+      <BottomNav active={activeTab} onChange={setActiveTab} showMenu={showMenu} />
     </div>
   );
 }

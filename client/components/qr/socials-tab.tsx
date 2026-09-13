@@ -1,77 +1,216 @@
 "use client";
 
-import { Camera, ThumbsUp, Globe, Phone, Mail, ExternalLink } from "lucide-react";
+import {
+  Camera,
+  ThumbsUp,
+  Globe,
+  Phone,
+  Mail,
+  ExternalLink,
+  Star,
+  MapPin,
+  Share2,
+  Check,
+} from "lucide-react";
+import { useState } from "react";
 import type { Restaurant } from "@/lib/api";
 
 interface SocialsTabProps {
   restaurant: Restaurant;
 }
 
-const links = [
-  { key: "instagram", label: "Instagram", icon: Camera, url: (id: string) => `https://instagram.com/${id}` },
-  { key: "facebook", label: "Facebook", icon: ThumbsUp, url: (id: string) => `https://facebook.com/${id}` },
-  { key: "website", label: "Website", icon: Globe, url: (id: string) => id },
-  { key: "phone", label: "Phone", icon: Phone, url: (id: string) => `tel:${id}` },
-  { key: "email", label: "Email", icon: Mail, url: (id: string) => `mailto:${id}` },
-];
-
 export default function SocialsTab({ restaurant }: SocialsTabProps) {
   const socials = restaurant.socialLinks ?? {};
+  const [copied, setCopied] = useState(false);
 
-  const available = links.filter((link) => socials[link.key]);
+  const googleReviewUrl = socials.googleReviewId
+    ? `https://search.google.com/local/writereview?placeid=${socials.googleReviewId}`
+    : null;
+
+  const socialItems = [
+    {
+      key: "google",
+      label: "Google Reviews",
+      handle: socials.googleReviewId ? "Rate us 5 Stars on Google" : null,
+      desc: "Help others discover our food and service",
+      icon: Star,
+      iconColor: "text-amber-500",
+      iconBg: "bg-amber-500/10 border-amber-500/20",
+      actionLabel: "Write Review",
+      url: googleReviewUrl,
+      isSpecial: true,
+    },
+    {
+      key: "instagram",
+      label: "Instagram",
+      handle: socials.instagram ? `@${socials.instagram.replace(/^@/, "")}` : null,
+      desc: "Daily specials, behind-the-scenes & stories",
+      icon: Camera,
+      iconColor: "text-pink-500",
+      iconBg: "bg-gradient-to-tr from-amber-500/20 via-pink-500/20 to-purple-500/20 border-pink-500/20",
+      actionLabel: "Follow",
+      url: socials.instagram ? `https://instagram.com/${socials.instagram.replace(/^@/, "")}` : null,
+    },
+    {
+      key: "facebook",
+      label: "Facebook",
+      handle: socials.facebook,
+      desc: "Events, promotions & community updates",
+      icon: ThumbsUp,
+      iconColor: "text-blue-500",
+      iconBg: "bg-blue-500/10 border-blue-500/20",
+      actionLabel: "Visit Page",
+      url: socials.facebook ? `https://facebook.com/${socials.facebook}` : null,
+    },
+    {
+      key: "website",
+      label: "Official Website",
+      handle: socials.website,
+      desc: "Explore full menu, story & catering services",
+      icon: Globe,
+      iconColor: "text-emerald-500",
+      iconBg: "bg-emerald-500/10 border-emerald-500/20",
+      actionLabel: "Visit Site",
+      url: socials.website ? (socials.website.startsWith("http") ? socials.website : `https://${socials.website}`) : null,
+    },
+    {
+      key: "phone",
+      label: "Phone / WhatsApp",
+      handle: socials.phone,
+      desc: "Table reservations & direct inquiries",
+      icon: Phone,
+      iconColor: "text-emerald-600",
+      iconBg: "bg-emerald-500/10 border-emerald-500/20",
+      actionLabel: "Call Now",
+      url: socials.phone ? `tel:${socials.phone}` : null,
+    },
+    {
+      key: "email",
+      label: "Email Support",
+      handle: socials.email,
+      desc: "Corporate catering, queries & feedback",
+      icon: Mail,
+      iconColor: "text-violet-500",
+      iconBg: "bg-violet-500/10 border-violet-500/20",
+      actionLabel: "Email Us",
+      url: socials.email ? `mailto:${socials.email}` : null,
+    },
+  ];
+
+  const activeLinks = socialItems.filter((item) => item.handle || item.url);
+
+  const handleShare = async () => {
+    if (typeof window === "undefined") return;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: restaurant.name,
+          text: `Check out ${restaurant.name} menu and socials on NovaDeck!`,
+          url: window.location.href,
+        });
+      } else {
+        await navigator.clipboard.writeText(window.location.href);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
+    } catch {
+      // User cancelled share
+    }
+  };
 
   return (
-    <div className="px-20 py-4 space-y-8">
-      <div>
-        <h2 className="mb-3 flex items-center gap-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          <span className="h-px flex-1 bg-border" />
-          Connect with us
-          <span className="h-px flex-1 bg-border" />
-        </h2>
-        {available.length === 0 ? (
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            No social links available yet.
-          </p>
-        ) : (
-          <div className="mt-4 space-y-3 px-5">
-            {available.map((link) => {
-              const Icon = link.icon;
-              const id = socials[link.key]!;
-              return (
-                <a
-                  key={link.key}
-                  href={link.url(id)}
-                  target={
-                    link.key === "phone" || link.key === "email"
-                      ? undefined
-                      : "_blank"
-                  }
-                  rel={
-                    link.key === "phone" || link.key === "email"
-                      ? undefined
-                      : "noopener noreferrer"
-                  }
-                  className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3.5 transition-colors hover:bg-muted"
-                >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-[var(--accent)]">
-                    <Icon size={18} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">{link.label}</span>
-                    <span className="block truncate text-sm text-muted-foreground">
-                      {id}
-                    </span>
-                  </span>
-                  <ExternalLink
-                    size={15}
-                    className="shrink-0 text-muted-foreground"
-                  />
-                </a>
-              );
-            })}
+    <div className="px-4 py-5 space-y-6">
+      {/* Header Banner Card */}
+      <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-muted/40 p-5 shadow-xs">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-extrabold tracking-tight text-foreground">
+              Connect & Follow
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Official channels and links for {restaurant.name}
+            </p>
           </div>
-        )}
+          <button
+            onClick={handleShare}
+            className="flex items-center gap-1.5 rounded-xl border border-border/80 bg-background/80 px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs hover:bg-muted active:scale-95 transition-all"
+          >
+            {copied ? (
+              <>
+                <Check size={13} className="text-emerald-600" />
+                <span>Copied!</span>
+              </>
+            ) : (
+              <>
+                <Share2 size={13} className="text-muted-foreground" />
+                <span>Share</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
+
+      {activeLinks.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground mb-3">
+            <Globe size={24} />
+          </div>
+          <p className="text-sm font-semibold text-foreground">No Social Links Yet</p>
+          <p className="mt-1 text-xs text-muted-foreground max-w-xs">
+            The restaurant hasn&apos;t added social channels yet. Check back soon!
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {activeLinks.map((link) => {
+            const Icon = link.icon;
+            return (
+              <a
+                key={link.key}
+                href={link.url ?? "#"}
+                target={
+                  link.key === "phone" || link.key === "email" ? undefined : "_blank"
+                }
+                rel={
+                  link.key === "phone" || link.key === "email"
+                    ? undefined
+                    : "noopener noreferrer"
+                }
+                className="group flex items-center justify-between gap-3.5 rounded-2xl border border-border/80 bg-card p-4 transition-all hover:border-border hover:shadow-md hover:translate-y-[-1px] active:scale-[0.99]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                  <div
+                    className={`flex size-11 shrink-0 items-center justify-center rounded-xl border ${link.iconBg} ${link.iconColor} shadow-2xs group-hover:scale-105 transition-transform`}
+                  >
+                    <Icon size={20} className={link.isSpecial ? "fill-amber-500" : undefined} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-sm text-foreground truncate">
+                        {link.label}
+                      </span>
+                      {link.isSpecial && (
+                        <span className="rounded-full bg-amber-500/15 px-2 py-0.2 text-[10px] font-extrabold text-amber-600 dark:text-amber-400">
+                          Recommended
+                        </span>
+                      )}
+                    </div>
+                    <span className="block truncate text-xs text-muted-foreground font-medium mt-0.5">
+                      {link.handle || link.desc}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0 rounded-xl bg-muted/60 px-3 py-1.5 text-xs font-bold text-foreground group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                  <span>{link.actionLabel}</span>
+                  <ExternalLink size={12} className="opacity-70 group-hover:opacity-100" />
+                </div>
+              </a>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
+

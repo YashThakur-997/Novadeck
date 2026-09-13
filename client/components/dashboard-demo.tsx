@@ -51,7 +51,7 @@ export default function DashboardDemo() {
           <span className="size-3 rounded-full bg-[#28c840] transition-transform duration-300 hover:scale-110" />
           <div className="pointer-events-none mx-auto flex h-7 w-64 items-center gap-2 rounded-lg bg-background/80 px-3 text-xs text-muted-foreground ring-1 ring-border">
             <span className="size-1.5 rounded-full bg-primary/60" />
-            app.vyntrasaas.com/client
+            app.nexasaas.com/client
           </div>
         </div>
 

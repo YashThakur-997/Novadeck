@@ -1,35 +1,78 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { ReceiptText, Settings as SettingsIcon, UtensilsCrossed } from "lucide-react"
-import DashboardShell from "@/components/dashboard/dashboard-shell"
-import MenuManager from "./menu-manager"
-import SettingsForm from "./settings-form"
-import LiveTables from "./live-tables"
+import { useState } from "react";
+import {
+  CreditCard,
+  Grid,
+  LayoutDashboard,
+  Settings as SettingsIcon,
+  ShoppingBag,
+  UtensilsCrossed,
+} from "lucide-react";
+import DashboardShell from "@/components/dashboard/dashboard-shell";
+import AnalyticsDashboard from "./analytics-dashboard";
+import OrdersPanel from "./orders-panel";
+import PaymentsPanel from "./payments-panel";
+import LiveTables from "./live-tables";
+import MenuManager from "./menu-manager";
+import SettingsForm from "./settings-form";
+import OrderNotificationToast from "./order-notification-toast";
+import WaiterCallToast from "./waiter-call-toast";
 
-type Tab = "menu" | "orders" | "settings"
+type Tab =
+  | "tables"
+  | "dashboard"
+  | "orders"
+  | "menu"
+  | "payments"
+  | "settings";
 
 export default function ClientDashboard() {
-  const [active, setActive] = useState<Tab>("menu")
+  const [active, setActive] = useState<Tab>("tables");
 
   return (
-    <DashboardShell
-      role="CLIENT"
-      navItems={[
-        { id: "menu", label: "Menu", icon: UtensilsCrossed },
-        { id: "orders", label: "Live Tables", icon: ReceiptText },
-        { id: "settings", label: "Settings", icon: SettingsIcon },
-      ]}
-      activeId={active}
-      onNavigate={(id) => setActive(id as Tab)}
-    >
-      {active === "menu" ? (
-        <MenuManager />
-      ) : active === "orders" ? (
-        <LiveTables />
-      ) : (
-        <SettingsForm />
-      )}
-    </DashboardShell>
-  )
+    <>
+      <DashboardShell
+        role="CLIENT"
+        navItems={[
+          { id: "tables", label: "Tables", icon: Grid },
+          { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+          { id: "orders", label: "Orders", icon: ShoppingBag },
+          { id: "menu", label: "Menu", icon: UtensilsCrossed },
+          { id: "payments", label: "Payments", icon: CreditCard },
+          { id: "settings", label: "Settings", icon: SettingsIcon },
+        ]}
+        activeId={active}
+        onNavigate={(id) => setActive(id as Tab)}
+      >
+        {active === "tables" ? (
+          <LiveTables />
+        ) : active === "dashboard" ? (
+          <AnalyticsDashboard />
+        ) : active === "orders" ? (
+          <OrdersPanel />
+        ) : active === "menu" ? (
+          <MenuManager />
+        ) : active === "payments" ? (
+          <PaymentsPanel />
+        ) : (
+          <SettingsForm />
+        )}
+      </DashboardShell>
+
+      {/* Real-time Order Audio Chime & Floating Toast Alert */}
+      <OrderNotificationToast
+        onViewOrder={() => {
+          setActive("orders");
+        }}
+      />
+
+      {/* Real-time Waiter Call ("ring the bell") Alerts */}
+      <WaiterCallToast
+        onViewTable={() => {
+          setActive("tables");
+        }}
+      />
+    </>
+  );
 }

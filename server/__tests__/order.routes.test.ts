@@ -12,6 +12,7 @@ jest.mock("../utils/prisma", () => ({
       findFirst: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
+      updateMany: jest.fn(),
     },
     menuItem: {
       findMany: jest.fn(),
@@ -151,7 +152,8 @@ describe("Public ordering routes (/api/:slug)", () => {
       const res = await request(app).get("/api/tasty-bites/sessions/s1");
 
       expect(res.status).toBe(200);
-      expect(res.body.session.billTotal).toBe("20.00");
+      expect(res.body.session.subtotal).toBe("20.00");
+      expect(res.body.session.billTotal).toBe("21.00");
     });
 
     it("returns 410 for sessions older than 6 hours", async () => {
@@ -269,7 +271,8 @@ describe("Public ordering routes (/api/:slug)", () => {
 
       expect(res.status).toBe(201);
       expect(res.body.order.id).toBe("o1");
-      expect(res.body.billTotal).toBe("24.50");
+      expect(res.body.subtotal).toBe("24.50");
+      expect(res.body.billTotal).toBe("25.73");
     });
 
     it("returns 400 for empty items", async () => {

@@ -10,6 +10,7 @@ jest.mock("../utils/prisma", () => ({
       findMany: jest.fn(),
       findFirst: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
     },
     order: {
       findFirst: jest.fn(),
@@ -90,7 +91,8 @@ describe("Reception routes (/api/client/tables)", () => {
         id: "s1",
         tableNumber: 5,
         orderCount: 1,
-        billTotal: "24.50",
+        subtotal: "24.50",
+        billTotal: "25.73",
         paymentReceived: false,
       });
     });
@@ -124,7 +126,8 @@ describe("Reception routes (/api/client/tables)", () => {
         .set("Authorization", `Bearer ${clientToken}`);
 
       expect(res.status).toBe(200);
-      expect(res.body.session.billTotal).toBe("24.50");
+      expect(res.body.session.subtotal).toBe("24.50");
+      expect(res.body.session.billTotal).toBe("25.73");
       expect(res.body.session.orders).toHaveLength(1);
     });
 

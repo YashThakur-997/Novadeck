@@ -64,20 +64,19 @@ export default function SettingsForm() {
     (typeof window !== "undefined" ? window.location.origin : "") ??
     ""
   const orderUrl = `${base}/${settings?.slug ?? ""}/order`
-  const reviewUrl = `${base}/${settings?.slug ?? ""}`
+  const reviewUrl = `${base}/${settings?.slug ?? ""}?tab=review`
 
-  const downloadQr = () => {
-    const canvas = qrRef.current
+  const downloadQr = (canvas: HTMLCanvasElement | null, filename: string) => {
     if (!canvas || !settings) return
     const link = document.createElement("a")
     link.href = canvas.toDataURL("image/png")
-    link.download = `${settings.slug}-table-qr.png`
+    link.download = filename
     document.body.appendChild(link)
     link.click()
     link.remove()
   }
 
-  const printQr = (canvas: HTMLCanvasElement | null) => {
+  const printQr = (canvas: HTMLCanvasElement | null, label: string = "Scan to pick your table", targetUrl: string = orderUrl) => {
     if (!canvas || !settings) return
     const win = window.open("", "_blank", "width=420,height=600")
     if (!win) return
@@ -92,8 +91,8 @@ export default function SettingsForm() {
       <body>
         <img src="${canvas.toDataURL("image/png")}" alt="QR code" />
         <h1>${settings.name}</h1>
-        <p>Scan to pick your table</p>
-        <p>${orderUrl}</p>
+        <p>${label}</p>
+        <p style="font-size:11px;color:#888;">${targetUrl}</p>
         <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 300); };<\/script>
       </body></html>
     `)
@@ -268,7 +267,12 @@ export default function SettingsForm() {
                 </p>
               </div>
               <div className="flex gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={downloadQr}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => downloadQr(qrRef.current, `${settings?.slug}-table-qr.png`)}
+                >
                   <Download size={14} />
                   Save image
                 </Button>
@@ -276,7 +280,7 @@ export default function SettingsForm() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => printQr(qrRef.current)}
+                  onClick={() => printQr(qrRef.current, "Scan to pick your table & order", orderUrl)}
                 >
                   <Printer size={14} />
                   Print
@@ -296,25 +300,21 @@ export default function SettingsForm() {
               </div>
               <div className="text-center">
                 <p className="text-sm font-semibold">Review QR</p>
-                <p className="break-all text-xs text-muted-foreground">
+                <a
+                  href={reviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="break-all text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-medium"
+                >
                   {reviewUrl}
-                </p>
+                </a>
               </div>
               <div className="flex gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    const canvas = reviewQrRef.current
-                    if (!canvas || !settings) return
-                    const link = document.createElement("a")
-                    link.href = canvas.toDataURL("image/png")
-                    link.download = `${settings.slug}-review-qr.png`
-                    document.body.appendChild(link)
-                    link.click()
-                    link.remove()
-                  }}
+                  onClick={() => downloadQr(reviewQrRef.current, `${settings?.slug}-review-qr.png`)}
                 >
                   <Download size={14} />
                   Save image
@@ -323,7 +323,7 @@ export default function SettingsForm() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => printQr(reviewQrRef.current)}
+                  onClick={() => printQr(reviewQrRef.current, "Scan to leave a Google Review", reviewUrl)}
                 >
                   <Printer size={14} />
                   Print

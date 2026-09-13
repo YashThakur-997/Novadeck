@@ -1,7 +1,13 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET || "fallback-secret";
+if (process.env.NODE_ENV === "production" && !process.env.JWT_SECRET) {
+  throw new Error(
+    "[FATAL] JWT_SECRET environment variable must be set in production. Server startup aborted."
+  );
+}
+
+const JWT_SECRET = process.env.JWT_SECRET || "novadeck-dev-secret-do-not-use-in-prod";
 
 export const hashPassword = async (password: string): Promise<string> => {
   return bcrypt.hash(password, 12);

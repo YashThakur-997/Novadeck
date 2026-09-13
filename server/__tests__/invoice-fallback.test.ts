@@ -81,7 +81,10 @@ describe("Invoice PDF fallback (pdfkit unavailable)", () => {
             ],
           },
         ],
-        billTotal: "678.00",
+        subtotal: 678,
+        taxRate: 5,
+        taxAmount: 33.9,
+        billTotal: "711.90",
       });
 
       expect(buffer).toBeInstanceOf(Buffer);
@@ -113,7 +116,10 @@ describe("Invoice PDF fallback (pdfkit unavailable)", () => {
             items: [{ name: "Masala Chai", price: 30, quantity: 1 }],
           },
         ],
-        billTotal: "30.00",
+        subtotal: 30,
+        taxRate: 5,
+        taxAmount: 1.5,
+        billTotal: "31.50",
       });
       expect(buffer.length).toBeGreaterThan(1000);
     });

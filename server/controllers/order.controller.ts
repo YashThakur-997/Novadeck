@@ -4,9 +4,26 @@ import prisma from "../utils/prisma";
 import { AuthRequest } from "../middleware/auth";
 import { buildInvoicePdf } from "../utils/invoice-pdf";
 import { buildFallbackInvoicePdf } from "../utils/invoice-pdf-fallback";
+import { computeBillBreakdown } from "../utils/billing";
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
-const ORDER_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY", "SERVED"];
+const ORDER_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY"];
+
+// ─── STALE SESSION CLEANUP ───────────────────────────────────────────
+
+export const expireStaleSessions = async (restaurantId?: string) => {
+  const sixHoursAgo = new Date(Date.now() - SIX_HOURS);
+  if (typeof prisma?.tableSession?.updateMany === "function") {
+    await prisma.tableSession.updateMany({
+      where: {
+        status: "OPEN",
+        startedAt: { lt: sixHoursAgo },
+        ...(restaurantId ? { restaurantId } : {}),
+      },
+      data: { status: "CLOSED", closedAt: sixHoursAgo },
+    });
+  }
+};
 
 const SESSION_INCLUDE = {
   orders: {
@@ -28,13 +45,20 @@ const INVOICE_INCLUDE = {
 type InvoiceSession = SessionWithOrders & { restaurant?: { name: string } | null };
 
 const computeBillTotal = (session: SessionWithOrders) => {
-  const total = session.orders.reduce((sum, order) => {
-    return sum + order.items.reduce((s, item) => s + Number(item.price) * item.quantity, 0);
-  }, 0);
-  return total.toFixed(2);
+  const breakdown = computeBillBreakdown(session.orders);
+  return breakdown.total.toFixed(2);
 };
 
-const serializeSession = (session: SessionWithOrders) => ({ ...session, billTotal: computeBillTotal(session) });
+const serializeSession = (session: SessionWithOrders) => {
+  const breakdown = computeBillBreakdown(session.orders);
+  return {
+    ...session,
+    subtotal: breakdown.subtotal.toFixed(2),
+    taxRate: breakdown.taxRate,
+    taxAmount: breakdown.taxAmount.toFixed(2),
+    billTotal: breakdown.total.toFixed(2),
+  };
+};
 
 // ─── PUBLIC (customer) ───────────────────────────────────────────────
 
@@ -49,11 +73,13 @@ export const getTableAvailability = async (req: Request, res: Response) => {
       return res.status(404).json({ error: "Restaurant not found" });
     }
 
+    // Expire abandoned sessions before reporting availability
+    await expireStaleSessions(restaurant.id);
+
     const occupied = await prisma.tableSession.findMany({
       where: {
         restaurantId: restaurant.id,
         status: "OPEN",
-        startedAt: { gte: new Date(Date.now() - SIX_HOURS) },
       },
       select: { tableNumber: true },
     });
@@ -206,9 +232,16 @@ export const createOrder = async (req: Request, res: Response) => {
       include: SESSION_INCLUDE,
     });
 
+    const billBreakdown = updatedSession
+      ? computeBillBreakdown(updatedSession.orders)
+      : { subtotal: 0, taxRate: 5, taxAmount: 0, total: 0 };
+
     return res.status(201).json({
       order,
-      billTotal: updatedSession ? computeBillTotal(updatedSession) : "0.00",
+      billTotal: billBreakdown.total.toFixed(2),
+      subtotal: billBreakdown.subtotal.toFixed(2),
+      taxAmount: billBreakdown.taxAmount.toFixed(2),
+      taxRate: billBreakdown.taxRate,
     });
   } catch (error) {
     console.error("Error creating order:", error);
@@ -239,7 +272,15 @@ export const renderInvoicePdf = async (session: InvoiceSession) => {
         quantity: item.quantity,
       })),
     })),
-    billTotal: computeBillTotal(session),
+    ...(() => {
+      const bd = computeBillBreakdown(session.orders);
+      return {
+        subtotal: bd.subtotal,
+        taxRate: bd.taxRate,
+        taxAmount: bd.taxAmount,
+        billTotal: bd.total.toFixed(2),
+      };
+    })(),
   };
 
   try {
@@ -309,18 +350,24 @@ export const getClientInvoicePdf = async (req: AuthRequest, res: Response) => {
 export const listTables = async (req: AuthRequest, res: Response) => {
   try {
     const restaurantId = req.user!.restaurantId!;
+    const includeAll = req.query.all === "true" || req.query.history === "true";
+
+    // Expire ghost sessions before listing
+    await expireStaleSessions(restaurantId);
 
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
+    const whereClause: any = { restaurantId };
+    if (!includeAll) {
+      whereClause.OR = [
+        { status: "OPEN" },
+        { status: "CLOSED", closedAt: { gte: startOfToday } },
+      ];
+    }
+
     const sessions = await prisma.tableSession.findMany({
-      where: {
-        restaurantId,
-        OR: [
-          { status: "OPEN" },
-          { status: "CLOSED", closedAt: { gte: startOfToday } },
-        ],
-      },
+      where: whereClause,
       include: SESSION_INCLUDE,
       orderBy: { createdAt: "desc" },
     });
@@ -333,11 +380,37 @@ export const listTables = async (req: AuthRequest, res: Response) => {
         id: session.id,
         tableNumber: session.tableNumber,
         customerName: session.customerName,
+        customerWhatsApp: session.customerWhatsApp,
+        paymentMethod: session.paymentMethod,
         status: session.status,
         createdAt: session.createdAt,
+        closedAt: session.closedAt,
         orderCount: session.orders.length,
-        billTotal: computeBillTotal(session),
+        orders: session.orders.map((o, idx) => ({
+          id: o.id,
+          orderNumber: idx + 1,
+          status: o.status,
+          createdAt: o.createdAt,
+          note: o.note,
+          items: o.items.map((it) => ({
+            id: it.id,
+            menuItemId: it.menuItemId,
+            name: it.name,
+            price: it.price,
+            quantity: it.quantity,
+          })),
+        })),
+        ...(() => {
+          const bd = computeBillBreakdown(session.orders);
+          return {
+            subtotal: bd.subtotal.toFixed(2),
+            taxRate: bd.taxRate,
+            taxAmount: bd.taxAmount.toFixed(2),
+            billTotal: bd.total.toFixed(2),
+          };
+        })(),
         paymentReceived: session.paymentReceived,
+        paymentReceivedAt: session.paymentReceivedAt,
         latestActivity,
       };
     });
@@ -391,6 +464,14 @@ export const updateOrder = async (req: AuthRequest, res: Response) => {
       if (!ORDER_STATUSES.includes(status)) {
         return res.status(400).json({ error: "Invalid order status" });
       }
+      // Enforce forward-only status progression
+      const currentIdx = ORDER_STATUSES.indexOf(order.status);
+      const newIdx = ORDER_STATUSES.indexOf(status as OrderStatus);
+      if (newIdx < currentIdx) {
+        return res.status(400).json({
+          error: `Cannot move order status backwards from ${order.status} to ${status}`,
+        });
+      }
       data.status = status;
     }
     if (note !== undefined) {
@@ -414,11 +495,395 @@ export const updateOrder = async (req: AuthRequest, res: Response) => {
   }
 };
 
+export const switchTableSession = async (req: Request, res: Response) => {
+  try {
+    const slug = req.params.slug as string;
+    const sessionId = req.params.sessionId as string;
+    const newTableNumber = Number(req.body.newTableNumber);
+
+    const restaurant = await prisma.restaurant.findUnique({ where: { slug, isActive: true } });
+    if (!restaurant) {
+      return res.status(404).json({ error: "Restaurant not found" });
+    }
+
+    const tableCount = restaurant.tableCount ?? 20;
+    if (!Number.isInteger(newTableNumber) || newTableNumber < 1 || newTableNumber > tableCount) {
+      return res.status(400).json({
+        error: `Please choose a valid table between 1 and ${tableCount}`,
+      });
+    }
+
+    const session = await prisma.tableSession.findFirst({
+      where: { id: sessionId, restaurantId: restaurant.id, status: "OPEN" },
+      include: SESSION_INCLUDE,
+    });
+
+    if (!session) {
+      return res.status(404).json({ error: "Active session not found" });
+    }
+
+    if (session.tableNumber === newTableNumber) {
+      return res.json({ session: serializeSession(session) });
+    }
+
+    // Check if target table is occupied by another active session
+    const existingAtTarget = await prisma.tableSession.findFirst({
+      where: {
+        restaurantId: restaurant.id,
+        tableNumber: newTableNumber,
+        status: "OPEN",
+        id: { not: sessionId },
+        startedAt: { gte: new Date(Date.now() - SIX_HOURS) },
+      },
+      select: { id: true },
+    });
+
+    if (existingAtTarget) {
+      return res.status(409).json({
+        error: `Table ${newTableNumber} is already occupied. Please pick another table.`,
+      });
+    }
+
+    // Switch table: previous table immediately becomes free!
+    const updated = await prisma.tableSession.update({
+      where: { id: sessionId },
+      data: { tableNumber: newTableNumber },
+      include: SESSION_INCLUDE,
+    });
+
+    return res.json({ session: serializeSession(updated) });
+  } catch (error) {
+    console.error("Error switching table session:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const releaseSession = async (req: Request, res: Response) => {
+  try {
+    const slug = req.params.slug as string;
+    const sessionId = req.params.sessionId as string;
+
+    const restaurant = await prisma.restaurant.findUnique({ where: { slug } });
+    if (!restaurant) {
+      return res.status(404).json({ error: "Restaurant not found" });
+    }
+
+    const session = await prisma.tableSession.findFirst({
+      where: { id: sessionId, restaurantId: restaurant.id },
+      include: { orders: true },
+    });
+
+    if (!session) {
+      return res.status(404).json({ error: "Session not found" });
+    }
+
+    if (session.orders.length === 0) {
+      // If no orders were placed, delete session to cleanly free up table immediately
+      await prisma.tableSession.delete({ where: { id: sessionId } });
+    } else {
+      // If orders exist, mark closed
+      await prisma.tableSession.update({
+        where: { id: sessionId },
+        data: { status: "CLOSED", closedAt: new Date() },
+      });
+    }
+
+    return res.json({ message: "Table session released successfully" });
+  } catch (error) {
+    console.error("Error releasing session:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+// ─── RECEPTION (authenticated CLIENT) ────────────────────────────────
+
+export const createClientOrder = async (req: AuthRequest, res: Response) => {
+  try {
+    const restaurantId = req.user!.restaurantId!;
+    const {
+      tableNumber,
+      items,
+      note,
+      status,
+      customerName,
+      customerWhatsApp,
+    } = req.body;
+
+    const restaurant = await prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+    });
+    if (!restaurant) {
+      return res.status(404).json({ error: "Restaurant not found" });
+    }
+
+    const tableNum = Number(tableNumber);
+    const tableCount = restaurant.tableCount ?? 20;
+    if (!Number.isInteger(tableNum) || tableNum < 1 || tableNum > tableCount) {
+      return res.status(400).json({
+        error: `Please choose a valid table between 1 and ${tableCount}`,
+      });
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: "Order must include at least one item" });
+    }
+
+    const qtyMap = new Map<string, number>();
+    for (const item of items) {
+      const id = item?.menuItemId;
+      const quantity = Number(item?.quantity);
+      if (typeof id !== "string" || !Number.isInteger(quantity) || quantity < 1) {
+        return res.status(400).json({
+          error: "Each item must have a valid menuItemId and quantity",
+        });
+      }
+      qtyMap.set(id, (qtyMap.get(id) ?? 0) + quantity);
+    }
+
+    let orderStatus: OrderStatus = "RECEIVED";
+    if (status !== undefined) {
+      if (!ORDER_STATUSES.includes(status)) {
+        return res.status(400).json({ error: "Invalid order status" });
+      }
+      orderStatus = status as OrderStatus;
+    }
+
+    const menuItems = await prisma.menuItem.findMany({
+      where: {
+        id: { in: [...qtyMap.keys()] },
+        restaurantId,
+        isAvailable: true,
+      },
+    });
+
+    if (menuItems.length !== qtyMap.size) {
+      return res.status(400).json({ error: "One or more items are not available" });
+    }
+
+    // Reuse an open session for the table if one exists, otherwise open a new one.
+    let session = await prisma.tableSession.findFirst({
+      where: {
+        restaurantId,
+        tableNumber: tableNum,
+        status: "OPEN",
+        startedAt: { gte: new Date(Date.now() - SIX_HOURS) },
+      },
+    });
+
+    if (session) {
+      const sessionData: { customerName?: string; customerWhatsApp?: string } = {};
+      if (customerName) sessionData.customerName = customerName;
+      if (customerWhatsApp) sessionData.customerWhatsApp = customerWhatsApp;
+      if (Object.keys(sessionData).length > 0) {
+        session = await prisma.tableSession.update({
+          where: { id: session.id },
+          data: sessionData,
+        });
+      }
+    } else {
+      session = await prisma.tableSession.create({
+        data: {
+          restaurantId,
+          tableNumber: tableNum,
+          customerName: customerName || null,
+          customerWhatsApp: customerWhatsApp || null,
+          status: "OPEN",
+        },
+      });
+    }
+
+    const order = await prisma.order.create({
+      data: {
+        sessionId: session.id,
+        restaurantId,
+        status: orderStatus,
+        note: note ?? undefined,
+        items: {
+          create: menuItems.map((item) => ({
+            menuItemId: item.id,
+            name: item.name,
+            price: item.price,
+            quantity: qtyMap.get(item.id)!,
+          })),
+        },
+      },
+      include: { items: true },
+    });
+
+    const updatedSession = await prisma.tableSession.findFirst({
+      where: { id: session.id },
+      include: SESSION_INCLUDE,
+    });
+
+    return res.status(201).json({
+      order,
+      session: updatedSession ? serializeSession(updatedSession) : null,
+    });
+  } catch (error) {
+    console.error("Error creating order on behalf of guest:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const manualOpenSession = async (req: AuthRequest, res: Response) => {
+  try {
+    const restaurantId = req.user!.restaurantId!;
+    const { tableNumber, customerName, customerWhatsApp, note } = req.body;
+    const tableNum = Number(tableNumber);
+
+    const restaurant = await prisma.restaurant.findUnique({ where: { id: restaurantId } });
+    if (!restaurant) {
+      return res.status(404).json({ error: "Restaurant not found" });
+    }
+
+    const tableCount = restaurant.tableCount ?? 20;
+    if (!Number.isInteger(tableNum) || tableNum < 1 || tableNum > tableCount) {
+      return res.status(400).json({
+        error: `Please choose a valid table between 1 and ${tableCount}`,
+      });
+    }
+
+    const existing = await prisma.tableSession.findFirst({
+      where: {
+        restaurantId,
+        tableNumber: tableNum,
+        status: "OPEN",
+        startedAt: { gte: new Date(Date.now() - SIX_HOURS) },
+      },
+      select: { id: true },
+    });
+
+    if (existing) {
+      return res.status(409).json({
+        error: `Table ${tableNum} already has an active session.`,
+      });
+    }
+
+    const session = await prisma.tableSession.create({
+      data: {
+        restaurantId,
+        tableNumber: tableNum,
+        customerName: customerName || null,
+        customerWhatsApp: customerWhatsApp || null,
+        note: note || null,
+        status: "OPEN",
+      },
+      include: SESSION_INCLUDE,
+    });
+
+    return res.status(201).json({ session: serializeSession(session) });
+  } catch (error) {
+    console.error("Error manually opening session:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const transferSession = async (req: AuthRequest, res: Response) => {
+  try {
+    const restaurantId = req.user!.restaurantId!;
+    const sessionId = req.params.sessionId as string;
+    const targetTableNumber = Number(req.body.targetTableNumber);
+
+    const restaurant = await prisma.restaurant.findUnique({ where: { id: restaurantId } });
+    if (!restaurant) {
+      return res.status(404).json({ error: "Restaurant not found" });
+    }
+
+    const tableCount = restaurant.tableCount ?? 20;
+    if (!Number.isInteger(targetTableNumber) || targetTableNumber < 1 || targetTableNumber > tableCount) {
+      return res.status(400).json({
+        error: `Target table must be between 1 and ${tableCount}`,
+      });
+    }
+
+    const session = await prisma.tableSession.findFirst({
+      where: { id: sessionId, restaurantId, status: "OPEN" },
+      include: SESSION_INCLUDE,
+    });
+
+    if (!session) {
+      return res.status(404).json({ error: "Active session not found" });
+    }
+
+    if (session.tableNumber === targetTableNumber) {
+      return res.json({ session: serializeSession(session) });
+    }
+
+    const existingAtTarget = await prisma.tableSession.findFirst({
+      where: {
+        restaurantId,
+        tableNumber: targetTableNumber,
+        status: "OPEN",
+        id: { not: sessionId },
+        startedAt: { gte: new Date(Date.now() - SIX_HOURS) },
+      },
+      select: { id: true },
+    });
+
+    if (existingAtTarget) {
+      return res.status(409).json({
+        error: `Table ${targetTableNumber} is already occupied.`,
+      });
+    }
+
+    const updated = await prisma.tableSession.update({
+      where: { id: sessionId },
+      data: { tableNumber: targetTableNumber },
+      include: SESSION_INCLUDE,
+    });
+
+    return res.json({ session: serializeSession(updated) });
+  } catch (error) {
+    console.error("Error transferring table session:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const releaseTable = async (req: AuthRequest, res: Response) => {
+  try {
+    const restaurantId = req.user!.restaurantId!;
+    const sessionId = req.params.sessionId as string;
+
+    const session = await prisma.tableSession.findFirst({
+      where: { id: sessionId, restaurantId },
+      include: { orders: true },
+    });
+
+    if (!session) {
+      return res.status(404).json({ error: "Session not found" });
+    }
+
+    if (session.orders.length === 0) {
+      await prisma.tableSession.delete({ where: { id: sessionId } });
+      return res.json({ message: "Empty table session cleared successfully" });
+    }
+
+    const updated = await prisma.tableSession.update({
+      where: { id: sessionId },
+      data: { status: "CLOSED", closedAt: new Date() },
+      include: SESSION_INCLUDE,
+    });
+
+    return res.json({ session: serializeSession(updated), message: "Table session released and closed" });
+  } catch (error) {
+    console.error("Error releasing table:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
 export const updateSession = async (req: AuthRequest, res: Response) => {
   try {
     const restaurantId = req.user!.restaurantId!;
     const sessionId = req.params.sessionId as string;
-    const { customerName, customerWhatsApp, paymentMethod, paymentReceived, note } = req.body;
+    const {
+      customerName,
+      customerWhatsApp,
+      paymentMethod,
+      paymentReceived,
+      note,
+      tableNumber,
+      status,
+    } = req.body;
 
     const session = await prisma.tableSession.findFirst({ where: { id: sessionId, restaurantId } });
     if (!session) {
@@ -431,10 +896,42 @@ export const updateSession = async (req: AuthRequest, res: Response) => {
       paymentMethod?: string | null;
       paymentReceived?: boolean;
       paymentReceivedAt?: Date | null;
-      status?: "CLOSED";
+      status?: "OPEN" | "CLOSED";
       closedAt?: Date | null;
       note?: string | null;
+      tableNumber?: number;
     } = {};
+
+    if (tableNumber !== undefined) {
+      const tNum = Number(tableNumber);
+      if (Number.isInteger(tNum) && tNum > 0 && tNum !== session.tableNumber) {
+        // Check availability
+        const occupied = await prisma.tableSession.findFirst({
+          where: {
+            restaurantId,
+            tableNumber: tNum,
+            status: "OPEN",
+            id: { not: sessionId },
+            startedAt: { gte: new Date(Date.now() - SIX_HOURS) },
+          },
+        });
+        if (occupied) {
+          return res.status(409).json({ error: `Table ${tNum} is already occupied` });
+        }
+        data.tableNumber = tNum;
+      }
+    }
+
+    if (status !== undefined) {
+      if (status === "CLOSED" || status === "OPEN") {
+        data.status = status;
+        if (status === "CLOSED" && !session.closedAt) {
+          data.closedAt = new Date();
+        } else if (status === "OPEN") {
+          data.closedAt = null;
+        }
+      }
+    }
 
     if (customerName !== undefined) data.customerName = customerName ?? null;
     if (customerWhatsApp !== undefined) data.customerWhatsApp = customerWhatsApp ?? null;

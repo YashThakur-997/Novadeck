@@ -1,13 +1,25 @@
 import "dotenv/config";
+import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+const rawConnectionString =
+  process.env.DATABASE_URL ?? "postgresql://postgres:postgres@localhost:5432/novadeck";
+
+const connectionString = rawConnectionString.replace(/[?&]sslmode=[^&]+/g, "");
+const isLocal = connectionString.includes("localhost") || connectionString.includes("127.0.0.1");
+
+const pool = new Pool({
+  connectionString,
+  ssl: isLocal ? false : { rejectUnauthorized: false },
+});
+
+const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  console.log("Seeding database...");
+  console.log("Seeding database with MenuFlow dining data...");
 
   // Clean existing data
   await prisma.orderItem.deleteMany();
@@ -29,14 +41,15 @@ async function main() {
   });
   console.log(`Admin created: ${admin.email} / admin123`);
 
-  // ─── CLIENT 1: Tasty Bites ───────────────────────
+  // ─── RESTAURANT: MenuFlow Demo (Tasty Bites) ─────
   const tastyBites = await prisma.restaurant.create({
     data: {
-      name: "Tasty Bites",
+      name: "MenuFlow Diner",
       slug: "tasty-bites",
       tableCount: 12,
-      themeConfig: { primaryColor: "#FF5733", font: "Inter" },
-      socialLinks: { instagram: "tastybites", googleReviewId: "abc123" },
+      imageUrl: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80",
+      themeConfig: { primaryColor: "#16a34a", font: "Inter" },
+      socialLinks: { instagram: "menuflow", googleReviewId: "ChIJ12345" },
     },
   });
 
@@ -49,79 +62,169 @@ async function main() {
     },
   });
 
-  // Categories for Tasty Bites
+  // Categories
   const starters = await prisma.category.create({
     data: { name: "Starters", sortOrder: 0, restaurantId: tastyBites.id },
   });
   const mains = await prisma.category.create({
     data: { name: "Main Course", sortOrder: 1, restaurantId: tastyBites.id },
   });
+  const breads = await prisma.category.create({
+    data: { name: "Breads", sortOrder: 2, restaurantId: tastyBites.id },
+  });
+  const beverages = await prisma.category.create({
+    data: { name: "Beverages", sortOrder: 3, restaurantId: tastyBites.id },
+  });
   const desserts = await prisma.category.create({
-    data: { name: "Desserts", sortOrder: 2, restaurantId: tastyBites.id },
+    data: { name: "Desserts", sortOrder: 4, restaurantId: tastyBites.id },
   });
 
-  // Menu items
+  // Items for Starters
   await prisma.menuItem.createMany({
     data: [
-      { name: "Spring Rolls", description: "Crispy vegetable rolls", price: 5.99, categoryId: starters.id, restaurantId: tastyBites.id },
-      { name: "Garlic Bread", description: "Toasted with butter and garlic", price: 4.49, categoryId: starters.id, restaurantId: tastyBites.id },
-      { name: "Chicken Wings", description: "Spicy buffalo wings", price: 8.99, categoryId: starters.id, restaurantId: tastyBites.id },
-      { name: "Classic Burger", description: "Beef patty with cheese and fries", price: 12.99, categoryId: mains.id, restaurantId: tastyBites.id },
-      { name: "Margherita Pizza", description: "Fresh mozzarella and basil", price: 11.49, categoryId: mains.id, restaurantId: tastyBites.id },
-      { name: "Grilled Salmon", description: "With lemon butter sauce", price: 16.99, categoryId: mains.id, restaurantId: tastyBites.id },
-      { name: "Chocolate Cake", description: "Rich dark chocolate layer cake", price: 6.99, categoryId: desserts.id, restaurantId: tastyBites.id },
-      { name: "Cheesecake", description: "New York style", price: 7.49, categoryId: desserts.id, restaurantId: tastyBites.id },
+      {
+        name: "Paneer Tikka",
+        description: "Soft cottage cheese marinated with spices and grilled to perfection",
+        price: 240,
+        imageUrl: "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: starters.id,
+        restaurantId: tastyBites.id,
+      },
+      {
+        name: "Veg Spring Rolls",
+        description: "Crispy fried rolls filled with fresh seasoned vegetables",
+        price: 180,
+        imageUrl: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: starters.id,
+        restaurantId: tastyBites.id,
+      },
+      {
+        name: "Masala Peanuts",
+        description: "Crunchy fried peanuts tossed with chopped onions, tomatoes & tangy chaat masala",
+        price: 120,
+        imageUrl: "https://images.unsplash.com/photo-1525059696034-4967a8e1dca2?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: starters.id,
+        restaurantId: tastyBites.id,
+      },
+      {
+        name: "Crispy French Fries",
+        description: "Golden crispy potato fries seasoned with peri-peri herbs",
+        price: 150,
+        imageUrl: "https://images.unsplash.com/photo-1576107232684-1279f3908594?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: starters.id,
+        restaurantId: tastyBites.id,
+      },
     ],
   });
-  console.log(`Client 1 created: ${client1.email} / admin123 (Tasty Bites)`);
 
-  // ─── CLIENT 2: Spice Garden ──────────────────────
-  const spiceGarden = await prisma.restaurant.create({
-    data: {
-      name: "Spice Garden",
-      slug: "spice-garden",
-      tableCount: 16,
-      themeConfig: { primaryColor: "#28A745", font: "Poppins" },
-      socialLinks: { instagram: "spicegarden", facebook: "spicegardenofficial" },
-    },
-  });
-
-  const client2 = await prisma.user.create({
-    data: {
-      email: "client@spicegarden.com",
-      passwordHash: adminPasswordHash,
-      role: "CLIENT",
-      restaurantId: spiceGarden.id,
-    },
-  });
-
-  const vegStarters = await prisma.category.create({
-    data: { name: "Veg Starters", sortOrder: 0, restaurantId: spiceGarden.id },
-  });
-  const curries = await prisma.category.create({
-    data: { name: "Curries", sortOrder: 1, restaurantId: spiceGarden.id },
-  });
-
+  // Items for Main Course
   await prisma.menuItem.createMany({
     data: [
-      { name: "Paneer Tikka", description: "Grilled cottage cheese cubes", price: 7.99, categoryId: vegStarters.id, restaurantId: spiceGarden.id },
-      { name: "Samosa", description: "Crispy pastry with spiced potatoes", price: 3.99, categoryId: vegStarters.id, restaurantId: spiceGarden.id },
-      { name: "Butter Chicken", description: "Creamy tomato-based curry", price: 13.99, categoryId: curries.id, restaurantId: spiceGarden.id },
-      { name: "Palak Paneer", description: "Spinach and cottage cheese", price: 11.99, categoryId: curries.id, restaurantId: spiceGarden.id },
+      {
+        name: "Veg Dum Biryani",
+        description: "Fragrant basmati rice slow-cooked with garden fresh vegetables and aromatic spices",
+        price: 220,
+        imageUrl: "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: mains.id,
+        restaurantId: tastyBites.id,
+      },
+      {
+        name: "Dal Makhani",
+        description: "Slow-cooked creamy black lentils simmered overnight with butter and cream",
+        price: 260,
+        imageUrl: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: mains.id,
+        restaurantId: tastyBites.id,
+      },
     ],
   });
-  console.log(`Client 2 created: ${client2.email} / admin123 (Spice Garden)`);
 
-  console.log("\n--- Seed Complete ---");
-  console.log("Admin: admin@novadeck.com / admin123");
-  console.log("Client 1: client@tastybites.com / admin123");
-  console.log("Client 2: client@spicegarden.com / admin123");
+  // Items for Breads
+  await prisma.menuItem.createMany({
+    data: [
+      {
+        name: "Butter Naan",
+        description: "Traditional tandoori flatbread brushed with rich melted butter",
+        price: 50,
+        imageUrl: "https://images.unsplash.com/photo-1626074353765-517a681e40be?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: breads.id,
+        restaurantId: tastyBites.id,
+      },
+      {
+        name: "Garlic Naan",
+        description: "Fluffy leavened flatbread topped with toasted minced garlic and cilantro",
+        price: 70,
+        imageUrl: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: breads.id,
+        restaurantId: tastyBites.id,
+      },
+    ],
+  });
+
+  // Items for Beverages
+  await prisma.menuItem.createMany({
+    data: [
+      {
+        name: "Chilled Coca-Cola",
+        description: "330ml ice-cold refreshing soft drink",
+        price: 60,
+        imageUrl: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: beverages.id,
+        restaurantId: tastyBites.id,
+      },
+      {
+        name: "Cold Coffee",
+        description: "Rich blended iced coffee topped with chocolate drizzle",
+        price: 120,
+        imageUrl: "https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: beverages.id,
+        restaurantId: tastyBites.id,
+      },
+    ],
+  });
+
+  // Items for Desserts
+  await prisma.menuItem.createMany({
+    data: [
+      {
+        name: "Chocolate Brownie",
+        description: "Warm fudgy chocolate brownie with chocolate fudge sauce",
+        price: 150,
+        imageUrl: "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: desserts.id,
+        restaurantId: tastyBites.id,
+      },
+      {
+        name: "Vanilla Ice Cream",
+        description: "Double scoop of creamy rich vanilla bean ice cream",
+        price: 100,
+        imageUrl: "https://images.unsplash.com/photo-1570197788417-0e82375c9371?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: desserts.id,
+        restaurantId: tastyBites.id,
+      },
+    ],
+  });
+
+  console.log(`Seeded MenuFlow Diner (Tasty Bites) with dishes!`);
 }
 
 main()
-  .then(() => prisma.$disconnect())
-  .catch(async (e) => {
+  .catch((e) => {
     console.error(e);
-    await prisma.$disconnect();
     process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
   });

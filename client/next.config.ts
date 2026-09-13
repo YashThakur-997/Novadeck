@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const apiProxyUrl = (process.env.API_PROXY_URL ?? "http://localhost:4000").replace(/\/+$/, "");
+const apiProxyUrl = (process.env.API_PROXY_URL ?? "http://127.0.0.1:4000").replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
   async rewrites() {

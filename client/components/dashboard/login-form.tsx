@@ -42,7 +42,31 @@ export default function LoginForm() {
     <div className="flex min-h-dvh items-center justify-center bg-muted/40 px-4">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">VyntraSaaS</h1>
+          {/* NexaSaas Logo */}
+          <div className="mb-2 flex flex-col items-center gap-3">
+            {/* N Icon */}
+            <div className="flex size-14 items-center justify-center rounded-2xl bg-[#0a0f2c] shadow-lg shadow-blue-500/20">
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="nGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#38bdf8" />
+                    <stop offset="100%" stopColor="#818cf8" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M5 26V6L18 22V6M18 6L27 6V26"
+                  stroke="url(#nGrad)"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+            {/* Wordmark */}
+            <h1 className="text-2xl font-bold tracking-tight">
+              <span className="text-foreground">Nexa</span><span className="bg-gradient-to-r from-sky-400 to-indigo-400 bg-clip-text text-transparent">Saas</span>
+            </h1>
+          </div>
           <p className="mt-1 text-sm text-muted-foreground">
             Sign in to your workspace
           </p>

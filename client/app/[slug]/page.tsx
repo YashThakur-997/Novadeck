@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getRestaurant } from "@/lib/api";
 import QRClientView from "@/components/qr/qr-client-view";
@@ -16,5 +17,10 @@ export default async function RestaurantPage({
     notFound();
   }
 
-  return <QRClientView restaurant={restaurant} showMenu={false} />;
+  return (
+    <Suspense fallback={<div className="min-h-dvh bg-background" />}>
+      <QRClientView restaurant={restaurant} showMenu={true} />
+    </Suspense>
+  );
 }
+

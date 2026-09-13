@@ -2,10 +2,9 @@
 
 import { Check } from "lucide-react";
 import { ORDER_STATUS_FLOW, type OrderStatus } from "@/lib/order-api";
-import { cn } from "@/lib/utils";
 
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  RECEIVED: "Received",
+const STATUS_LABELS: Record<OrderStatus, string> = {
+  RECEIVED: "Order Received",
   CONFIRMED: "Confirmed",
   PREPARING: "Preparing",
   READY: "Ready",
@@ -14,106 +13,101 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 
 export default function StatusTimeline({
   status,
-  horizontal = false,
+  createdAt,
+  updatedAt,
 }: {
   status: OrderStatus;
-  horizontal?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }) {
   const activeIndex = ORDER_STATUS_FLOW.indexOf(status);
 
-  if (horizontal) {
-    return (
-      <div className="flex items-center">
-        {ORDER_STATUS_FLOW.map((step, i) => {
-          const done = i < activeIndex;
-          const current = i === activeIndex;
-          return (
-            <div key={step} className="flex flex-1 items-center last:flex-none">
-              <div className="flex flex-col items-center gap-1">
-                <span
-                  className={cn(
-                    "flex size-6 items-center justify-center rounded-full text-xs font-semibold",
-                    done || current
-                      ? "bg-[var(--accent)] text-white"
-                      : "bg-muted text-muted-foreground"
-                  )}
-                >
-                  {done ? <Check size={12} /> : current ? "" : i + 1}
-                </span>
-                <span
-                  className={cn(
-                    "whitespace-nowrap text-[10px] font-medium",
-                    done || current
-                      ? "text-foreground"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  {STATUS_LABEL[step]}
-                </span>
-              </div>
-              {i < ORDER_STATUS_FLOW.length - 1 && (
-                <div
-                  className={cn(
-                    "mx-1 mb-4 h-px flex-1",
-                    done ? "bg-[var(--accent)]" : "bg-border"
-                  )}
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
+  const getTimestamp = (step: OrderStatus, index: number) => {
+    if (!createdAt) return "";
+    const base = new Date(createdAt);
+    if (index === 0) {
+      return base.toLocaleTimeString("en-IN", {
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    }
+    if (index <= activeIndex) {
+      const stepDate = new Date(base.getTime() + index * 3 * 60000);
+      return stepDate.toLocaleTimeString("en-IN", {
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    }
+    return "";
+  };
 
   return (
-    <div className="space-y-0">
+    <div className="py-2">
       {ORDER_STATUS_FLOW.map((step, i) => {
-        const done = i < activeIndex;
-        const current = i === activeIndex;
+        const isCompleted = i < activeIndex;
+        const isCurrent = i === activeIndex;
+        const isUpcoming = i > activeIndex;
+        const timeStr = getTimestamp(step, i);
+
         return (
-          <div key={step} className="flex gap-3">
-            <div className="flex flex-col items-center">
-              <span
-                className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-                  done || current
-                    ? "bg-[var(--accent)] text-white"
-                    : "bg-muted text-muted-foreground"
-                )}
-              >
-                {done ? <Check size={14} /> : i + 1}
-              </span>
-              {i < ORDER_STATUS_FLOW.length - 1 && (
-                <div
-                  className={cn(
-                    "w-px flex-1 min-h-6",
-                    done ? "bg-[var(--accent)]" : "bg-border"
-                  )}
-                />
+          <div key={step} className="relative flex items-start gap-4">
+            {/* Connecting line */}
+            {i < ORDER_STATUS_FLOW.length - 1 && (
+              <div
+                className={`absolute left-3.5 top-7 w-0.5 h-10 -ml-[1px] transition-colors duration-300 ${
+                  isCompleted ? "bg-emerald-600" : "bg-border"
+                }`}
+              />
+            )}
+
+            {/* Step icon / indicator */}
+            <div className="relative z-10 flex size-7 shrink-0 items-center justify-center">
+              {isCompleted ? (
+                <div className="flex size-6 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
+                  <Check size={14} strokeWidth={3} />
+                </div>
+              ) : isCurrent ? (
+                <div className="relative flex size-6 items-center justify-center">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                  <div className="relative flex size-5 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
+                    <span className="size-2 rounded-full bg-white" />
+                  </div>
+                </div>
+              ) : (
+                <div className="size-5 rounded-full border-2 border-border bg-background" />
               )}
             </div>
-            <div className="pb-5 pt-1">
-              <p
-                className={cn(
-                  "text-sm font-semibold",
-                  current && "text-[var(--accent)]"
+
+            {/* Step info */}
+            <div className="flex-1 pb-7 flex items-center justify-between">
+              <div>
+                <p
+                  className={`text-sm font-bold tracking-tight ${
+                    isCurrent
+                      ? "text-emerald-700 dark:text-emerald-400 font-extrabold"
+                      : isCompleted
+                        ? "text-foreground"
+                        : "text-muted-foreground"
+                  }`}
+                >
+                  {STATUS_LABELS[step]}
+                </p>
+                {isCurrent && (
+                  <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                    In Progress
+                  </p>
                 )}
-              >
-                {STATUS_LABEL[step]}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {current && (
-                  <span className="inline-flex items-center gap-1">
-                    <span className="size-1.5 animate-pulse rounded-full bg-[var(--accent)]" />
-                    Current status
-                  </span>
-                )}
-              </p>
+              </div>
+
+              {timeStr && (
+                <span className="text-xs font-semibold text-muted-foreground">
+                  {timeStr}
+                </span>
+              )}
             </div>
           </div>
         );
       })}
     </div>
   );
-}
+}

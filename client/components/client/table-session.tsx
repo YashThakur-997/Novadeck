@@ -4,14 +4,27 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
+  Clock,
   Download,
+  FileText,
   Loader2,
   MessageCircle,
+  Percent,
+  Plus,
+  Receipt,
   Save,
+  Send,
+  Sparkles,
+  Tag,
+  User,
+  UtensilsCrossed,
+  XCircle,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import {
+  computeBillBreakdown,
   computeCartTotal,
+  computeSessionBreakdown,
   formatPrice,
   invoicePdfUrl,
   ORDER_STATUS_FLOW,
@@ -31,32 +44,15 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-const STATUS_STYLES: Record<OrderStatus, string> = {
-  RECEIVED: "bg-muted text-muted-foreground border-border",
-  CONFIRMED: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-  PREPARING: "bg-amber-500/10 text-amber-600 border-amber-500/20",
-  READY: "bg-violet-500/10 text-violet-600 border-violet-500/20",
-  SERVED: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
+const STATUS_STYLES: Record<OrderStatus, { bg: string; text: string; label: string }> = {
+  RECEIVED: { bg: "bg-slate-100 text-slate-700 border-slate-300", text: "text-slate-700", label: "Received" },
+  CONFIRMED: { bg: "bg-blue-50 text-blue-700 border-blue-200", text: "text-blue-700", label: "Confirmed" },
+  PREPARING: { bg: "bg-amber-50 text-amber-700 border-amber-200", text: "text-amber-700", label: "Preparing" },
+  READY: { bg: "bg-purple-50 text-purple-700 border-purple-200", text: "text-purple-700", label: "Ready" },
+  SERVED: { bg: "bg-emerald-50 text-emerald-700 border-emerald-200", text: "text-emerald-700", label: "Served" },
 };
 
-const buildInvoiceMessage = (
-  session: TableSession,
-  restaurantName: string,
-  slug: string
-) => {
-  const url = invoicePdfUrl(slug, session.id);
-  const lines: string[] = [];
-  lines.push(`${restaurantName || "Our Restaurant"} — Invoice`);
-  lines.push(`Table ${session.tableNumber}`);
-  lines.push(`Total: ${formatPrice(session.billTotal)}`);
-  if (session.paymentReceived && session.paymentMethod) {
-    lines.push(`Paid via ${session.paymentMethod}`);
-  }
-  lines.push("");
-  lines.push(`Your invoice is ready: ${url}`);
-  lines.push("Thank you for dining with us!");
-  return lines.join("\n");
-};
+type ViewMode = "BILL" | "ORDER_DETAILS" | "ORDER_STATUS" | "PAYMENT" | "COMPLETED";
 
 export default function TableSession({
   sessionId,
@@ -75,9 +71,22 @@ export default function TableSession({
   const [restaurantName, setRestaurantName] = useState("");
   const [restaurantSlug, setRestaurantSlug] = useState("");
 
+  // Views & Selection
+  const [viewMode, setViewMode] = useState<ViewMode>("BILL");
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+
+  // Discount state
+  const [discountPercent, setDiscountPercent] = useState<number>(0);
+  const [discountModalOpen, setDiscountModalOpen] = useState(false);
+  const [tempDiscount, setTempDiscount] = useState<string>("");
+
+  // Payment Form State
   const [customerName, setCustomerName] = useState("");
   const [customerWhatsApp, setCustomerWhatsApp] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("CASH");
+  const [paymentMethod, setPaymentMethod] = useState("UPI");
+  const [sendWhatsAppOnPayment, setSendWhatsAppOnPayment] = useState(true);
+
+  // Notes state
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [closeOpen, setCloseOpen] = useState(false);
   const seededRef = useRef(false);
@@ -88,11 +97,14 @@ export default function TableSession({
         `/api/client/tables/${sessionId}`
       );
       setSession(data.session);
+      if (data.session.status === "CLOSED") {
+        setViewMode("COMPLETED");
+      }
       if (!seededRef.current) {
         seededRef.current = true;
         setCustomerName(data.session.customerName ?? "");
         setCustomerWhatsApp(data.session.customerWhatsApp ?? "");
-        setPaymentMethod(data.session.paymentMethod ?? "CASH");
+        setPaymentMethod(data.session.paymentMethod ?? "UPI");
         const next: Record<string, string> = {};
         data.session.orders.forEach((o) => {
           next[o.id] = o.note ?? "";
@@ -185,22 +197,32 @@ export default function TableSession({
     }
   };
 
-  const markPaid = async () => {
-    setAction("paid");
+  const handleConfirmAndPay = async () => {
+    setAction("payment");
     try {
       const data = await api<{ session: TableSession }>(
         `/api/client/tables/${sessionId}`,
         {
           method: "PATCH",
-          body: JSON.stringify({ paymentReceived: true, paymentMethod }),
+          body: JSON.stringify({
+            customerName: customerName || undefined,
+            customerWhatsApp: customerWhatsApp || undefined,
+            paymentReceived: true,
+            paymentMethod,
+          }),
         }
       );
       setSession(data.session);
       setError(null);
+
+      // Trigger WhatsApp if requested
+      if (sendWhatsAppOnPayment && customerWhatsApp) {
+        sendWhatsApp();
+      }
+
+      setViewMode("COMPLETED");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not record payment"
-      );
+      setError(err instanceof Error ? err.message : "Could not record payment");
     } finally {
       setAction(null);
     }
@@ -208,17 +230,11 @@ export default function TableSession({
 
   const sendWhatsApp = () => {
     if (!session) return;
-    const digits = (session.customerWhatsApp ?? customerWhatsApp).replace(
-      /\D/g,
-      ""
-    );
+    const digits = (session.customerWhatsApp ?? customerWhatsApp).replace(/\D/g, "");
     if (!digits) return;
-    const text = buildInvoiceMessage(session, restaurantName, restaurantSlug);
-    window.open(
-      `https://wa.me/${digits}?text=${encodeURIComponent(text)}`,
-      "_blank",
-      "noopener"
-    );
+    const url = invoicePdfUrl(restaurantSlug, session.id);
+    const text = `${restaurantName || "MenuFlow Restaurant"} — Invoice\nTable ${session.tableNumber}\nTotal Paid: ${formatPrice(discountedTotal)}\nPaid via: ${paymentMethod}\n\nDownload Your Bill: ${url}\n\nThank you for dining with us!`;
+    window.open(`https://wa.me/${digits}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };
 
   const downloadInvoice = async () => {
@@ -226,9 +242,7 @@ export default function TableSession({
     setAction("invoice");
     try {
       const raw = localStorage.getItem("vyntrasaas_auth");
-      const token = raw
-        ? ((JSON.parse(raw) as { token?: string }).token ?? "")
-        : "";
+      const token = raw ? ((JSON.parse(raw) as { token?: string }).token ?? "") : "";
       const res = await fetch(`/api/client/tables/${session.id}/invoice.pdf`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
@@ -244,9 +258,7 @@ export default function TableSession({
       URL.revokeObjectURL(url);
       setError(null);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not download the invoice"
-      );
+      setError(err instanceof Error ? err.message : "Could not download invoice");
     } finally {
       setAction(null);
     }
@@ -273,17 +285,17 @@ export default function TableSession({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 rounded-2xl border border-border py-16 text-sm text-muted-foreground">
-        <Loader2 size={16} className="animate-spin" />
-        Loading table…
+      <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 py-16 text-sm text-slate-500 bg-white">
+        <Loader2 size={18} className="animate-spin text-emerald-600" />
+        Loading table session…
       </div>
     );
   }
 
   if (!session) {
     return (
-      <div className="rounded-2xl border border-border p-6 text-center">
-        <p className="text-sm text-muted-foreground">
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <p className="text-sm text-slate-500">
           {error ?? "This table session is no longer available."}
         </p>
         <Button variant="outline" className="mt-4" onClick={onBack}>
@@ -293,32 +305,582 @@ export default function TableSession({
     );
   }
 
-  const waPhone = (session.customerWhatsApp ?? customerWhatsApp).replace(
-    /\D/g,
-    ""
-  );
-  const closed = session.status === "CLOSED";
+  const breakdown = computeSessionBreakdown(session);
+  const discountAmount = Math.round((breakdown.subtotal * discountPercent) / 100);
+  const discountedSubtotal = Math.max(0, breakdown.subtotal - discountAmount);
+  const discountedTax = Math.round(discountedSubtotal * 0.05);
+  const discountedTotal = discountedSubtotal + discountedTax;
 
+  const selectedOrder = session.orders.find((o) => o.id === selectedOrderId) ?? session.orders[0];
+
+  // --------------------------------------------------------------------------
+  // SCREEN 2: ORDER DETAILS (Reception)
+  // --------------------------------------------------------------------------
+  if (viewMode === "ORDER_DETAILS" && selectedOrder) {
+    const orderIndex = session.orders.findIndex((o) => o.id === selectedOrder.id);
+    const orderSubtotal = computeCartTotal(
+      selectedOrder.items.map((it) => ({ price: it.price, quantity: it.quantity }))
+    );
+
+    return (
+      <div className="max-w-2xl mx-auto space-y-5 animate-in fade-in duration-200">
+        <div className="flex items-center justify-between">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setViewMode("BILL")}
+            className="text-slate-600 hover:text-slate-900 -ml-2"
+          >
+            <ArrowLeft className="h-4 w-4 mr-1.5" />
+            Back to Table Bill
+          </Button>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+            Table {session.tableNumber}
+          </span>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-6">
+          {/* Header */}
+          <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-xl font-bold text-slate-900">
+                  Order #{selectedOrder.id.slice(-4).toUpperCase()}
+                </h2>
+                <span className="text-xs text-slate-500 font-medium">
+                  (Round {orderIndex + 1})
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5" />
+                Placed at{" "}
+                {new Date(selectedOrder.createdAt).toLocaleTimeString("en-IN", {
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </p>
+            </div>
+            <span
+              className={cn(
+                "rounded-full border px-3 py-1 text-xs font-semibold",
+                STATUS_STYLES[selectedOrder.status]?.bg || "bg-slate-100 text-slate-700"
+              )}
+            >
+              {STATUS_STYLES[selectedOrder.status]?.label || selectedOrder.status}
+            </span>
+          </div>
+
+          {/* Items List */}
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+              Ordered Items
+            </h3>
+            <div className="space-y-3">
+              {selectedOrder.items.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">
+                      {item.quantity}×
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{item.name}</p>
+                      <p className="text-xs text-slate-500">
+                        {formatPrice(item.price)} each
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-bold text-slate-900">
+                    {formatPrice(Number(item.price) * item.quantity)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Special Instructions Note */}
+          {selectedOrder.note && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5">
+              <p className="text-xs font-bold text-amber-900 uppercase tracking-wide">
+                Special Instructions
+              </p>
+              <p className="text-xs text-amber-800 mt-1 font-medium">{selectedOrder.note}</p>
+            </div>
+          )}
+
+          {/* Order Summary */}
+          <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+            <span className="text-sm font-semibold text-slate-600">Round Subtotal</span>
+            <span className="text-lg font-bold text-slate-900">
+              {formatPrice(orderSubtotal)}
+            </span>
+          </div>
+
+          {/* Action Buttons: Reject & Confirm / Track */}
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            {selectedOrder.status === "RECEIVED" ? (
+              <>
+                <Button
+                  variant="outline"
+                  className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 h-11 font-semibold"
+                  onClick={() => updateOrderStatus(selectedOrder.id, "CONFIRMED")}
+                >
+                  <XCircle className="h-4 w-4 mr-1.5" />
+                  Reject
+                </Button>
+                <Button
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white h-11 font-semibold shadow-sm"
+                  onClick={() => updateOrderStatus(selectedOrder.id, "CONFIRMED")}
+                  disabled={action === `status:${selectedOrder.id}`}
+                >
+                  {action === `status:${selectedOrder.id}` ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4 mr-1.5" />
+                  )}
+                  Confirm Order
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  className="h-11 font-semibold"
+                  onClick={() => setViewMode("BILL")}
+                >
+                  Back to Bill
+                </Button>
+                <Button
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white h-11 font-semibold"
+                  onClick={() => setViewMode("ORDER_STATUS")}
+                >
+                  Update Order Status
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // SCREEN 3: UPDATE ORDER STATUS (Reception Stepper)
+  // --------------------------------------------------------------------------
+  if (viewMode === "ORDER_STATUS" && selectedOrder) {
+    const currentStatusIndex = ORDER_STATUS_FLOW.indexOf(selectedOrder.status);
+    const nextStatus =
+      currentStatusIndex >= 0 && currentStatusIndex < ORDER_STATUS_FLOW.length - 1
+        ? ORDER_STATUS_FLOW[currentStatusIndex + 1]
+        : null;
+
+    const nextActionLabels: Record<OrderStatus, string> = {
+      RECEIVED: "Confirm Order",
+      CONFIRMED: "Mark as Preparing",
+      PREPARING: "Mark as Ready",
+      READY: "Mark as Served",
+      SERVED: "Order Completed",
+    };
+
+    return (
+      <div className="max-w-2xl mx-auto space-y-5 animate-in fade-in duration-200">
+        <div className="flex items-center justify-between">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setViewMode("BILL")}
+            className="text-slate-600 hover:text-slate-900 -ml-2"
+          >
+            <ArrowLeft className="h-4 w-4 mr-1.5" />
+            Back to Table Bill
+          </Button>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+            Table {session.tableNumber}
+          </span>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-4">
+            <h2 className="text-xl font-bold text-slate-900">
+              Update Order Status
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Order #{selectedOrder.id.slice(-4).toUpperCase()} ·{" "}
+              {selectedOrder.items.length} items
+            </p>
+          </div>
+
+          {/* Stepper */}
+          <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200">
+            {ORDER_STATUS_FLOW.map((status, idx) => {
+              const isPast = idx < currentStatusIndex;
+              const isCurrent = idx === currentStatusIndex;
+              const isPending = idx > currentStatusIndex;
+
+              const stepLabels: Record<OrderStatus, { title: string; desc: string }> = {
+                RECEIVED: { title: "Order Received", desc: "Sent to kitchen counter" },
+                CONFIRMED: { title: "Order Confirmed", desc: "Kitchen accepted ticket" },
+                PREPARING: { title: "Preparing Food", desc: "Chef is cooking your order" },
+                READY: { title: "Food Ready", desc: "Plated & awaiting pickup" },
+                SERVED: { title: "Served to Table", desc: "Delivered to customer" },
+              };
+
+              return (
+                <div key={status} className="relative flex items-start gap-4">
+                  {/* Step Icon */}
+                  <div
+                    className={cn(
+                      "absolute -left-6 top-0.5 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition-all shadow-sm",
+                      isPast
+                        ? "bg-emerald-600 text-white"
+                        : isCurrent
+                        ? "bg-emerald-600 text-white ring-4 ring-emerald-100 animate-pulse"
+                        : "bg-white border-2 border-slate-300 text-slate-400"
+                    )}
+                  >
+                    {isPast || isCurrent ? <CheckCircle2 className="h-4 w-4" /> : idx + 1}
+                  </div>
+
+                  <div className="flex-1 ml-2">
+                    <div className="flex items-center justify-between">
+                      <p
+                        className={cn(
+                          "text-sm font-bold",
+                          isCurrent
+                            ? "text-emerald-700 font-extrabold"
+                            : isPast
+                            ? "text-slate-800"
+                            : "text-slate-400"
+                        )}
+                      >
+                        {stepLabels[status].title}
+                      </p>
+                      {isCurrent && (
+                        <span className="text-[11px] font-bold text-emerald-600 uppercase bg-emerald-50 px-2 py-0.5 rounded-full">
+                          Current Stage
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {stepLabels[status].desc}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Quick Note input */}
+          <div className="border-t border-slate-100 pt-4">
+            <label className="text-xs font-bold text-slate-600 mb-1.5 block">
+              Kitchen Notes / Allergies
+            </label>
+            <div className="flex gap-2">
+              <Input
+                value={notes[selectedOrder.id] ?? ""}
+                onChange={(e) =>
+                  setNotes((prev) => ({
+                    ...prev,
+                    [selectedOrder.id]: e.target.value,
+                  }))
+                }
+                placeholder="e.g. Extra spicy, no onions..."
+                className="h-10 text-sm"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => updateOrderNote(selectedOrder.id)}
+                disabled={action === `note:${selectedOrder.id}`}
+              >
+                {action === `note:${selectedOrder.id}` ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+          </div>
+
+          {/* Single 1-Click CTA */}
+          <div className="pt-2">
+            {nextStatus ? (
+              <Button
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-12 text-sm shadow-sm"
+                onClick={() => updateOrderStatus(selectedOrder.id, nextStatus)}
+                disabled={action === `status:${selectedOrder.id}`}
+              >
+                {action === `status:${selectedOrder.id}` ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : null}
+                {nextActionLabels[selectedOrder.status]}
+              </Button>
+            ) : (
+              <div className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 p-3.5 text-sm font-bold text-emerald-700 border border-emerald-200">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                This order has been served to table!
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // SCREEN 5: PAYMENT & CUSTOMER DETAILS (Reception)
+  // --------------------------------------------------------------------------
+  if (viewMode === "PAYMENT") {
+    return (
+      <div className="max-w-2xl mx-auto space-y-5 animate-in fade-in duration-200">
+        <div className="flex items-center justify-between">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setViewMode("BILL")}
+            className="text-slate-600 hover:text-slate-900 -ml-2"
+          >
+            <ArrowLeft className="h-4 w-4 mr-1.5" />
+            Back to Table Bill
+          </Button>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+            Table {session.tableNumber}
+          </span>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-6">
+          {/* Header & Total */}
+          <div className="text-center pb-4 border-b border-slate-100">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Total Amount to Collect
+            </span>
+            <h2 className="text-3xl font-extrabold text-slate-900 mt-1">
+              {formatPrice(discountedTotal)}
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Includes 5% Restaurant GST ({formatPrice(discountedTax)})
+            </p>
+          </div>
+
+          {/* Payment Method Selector */}
+          <div>
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block mb-2.5">
+              Select Payment Method
+            </label>
+            <div className="grid grid-cols-4 gap-2.5">
+              {[
+                { id: "UPI", label: "UPI", sub: "GPay/PhonePe" },
+                { id: "CASH", label: "Cash", sub: "Counter Cash" },
+                { id: "CARD", label: "Card", sub: "Credit/Debit" },
+                { id: "OTHER", label: "Other", sub: "Online/Split" },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => setPaymentMethod(m.id)}
+                  type="button"
+                  className={cn(
+                    "flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all",
+                    paymentMethod === m.id
+                      ? "border-emerald-600 bg-emerald-50/70 text-emerald-900 ring-2 ring-emerald-600/30"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                  )}
+                >
+                  <span className="text-sm font-bold">{m.label}</span>
+                  <span className="text-[10px] text-slate-500 mt-0.5">{m.sub}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Customer Details */}
+          <div className="space-y-3 pt-2">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
+              Customer Details (Optional)
+            </label>
+            <div>
+              <Input
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="Customer Name (e.g. Rahul Sharma)"
+                className="h-11 text-sm rounded-xl"
+              />
+            </div>
+            <div>
+              <Input
+                value={customerWhatsApp}
+                onChange={(e) => setCustomerWhatsApp(e.target.value)}
+                placeholder="WhatsApp Number (e.g. +91 98765 43210)"
+                inputMode="tel"
+                className="h-11 text-sm rounded-xl"
+              />
+            </div>
+
+            <label className="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={sendWhatsAppOnPayment}
+                onChange={(e) => setSendWhatsAppOnPayment(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600"
+              />
+              <span className="text-xs font-semibold text-slate-700">
+                Send bill & invoice receipt on WhatsApp automatically
+              </span>
+            </label>
+          </div>
+
+          {/* Confirm Button */}
+          <div className="pt-3">
+            <Button
+              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-12 text-sm rounded-xl shadow-sm"
+              onClick={handleConfirmAndPay}
+              disabled={action === "payment"}
+            >
+              {action === "payment" ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Send className="h-4 w-4 mr-2" />
+              )}
+              Confirm & Settle Table
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // SCREEN 6: COMPLETED TABLE (Reception)
+  // --------------------------------------------------------------------------
+  if (viewMode === "COMPLETED" || session.status === "CLOSED") {
+    return (
+      <div className="max-w-xl mx-auto space-y-6 animate-in zoom-in-95 duration-200 text-center py-6">
+        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 mx-auto ring-8 ring-emerald-50">
+          <CheckCircle2 className="h-10 w-10" />
+        </div>
+
+        <div>
+          <h2 className="text-2xl font-extrabold text-slate-900">
+            Table Session Closed
+          </h2>
+          <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
+            Payment of {formatPrice(discountedTotal)} recorded successfully and bill sent. Table {session.tableNumber} is now free.
+          </p>
+        </div>
+
+        {/* Receipt Card */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm space-y-3">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Receipt Summary
+            </span>
+            <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+              PAID ({session.paymentMethod || paymentMethod})
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p className="text-xs text-slate-400">Table</p>
+              <p className="font-bold text-slate-800">Table {session.tableNumber}</p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-400">Total Paid</p>
+              <p className="font-bold text-slate-900">{formatPrice(discountedTotal)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-400">Customer</p>
+              <p className="font-semibold text-slate-800">
+                {session.customerName || customerName || "Walk-in Guest"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-400">WhatsApp</p>
+              <p className="font-semibold text-slate-800">
+                {session.customerWhatsApp || customerWhatsApp || "—"}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+          <Button
+            variant="outline"
+            className="h-11 font-semibold border-slate-200"
+            onClick={downloadInvoice}
+            disabled={action === "invoice"}
+          >
+            {action === "invoice" ? (
+              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+            ) : (
+              <Download className="h-4 w-4 mr-2" />
+            )}
+            Download PDF Bill
+          </Button>
+
+          {(session.customerWhatsApp || customerWhatsApp) && (
+            <Button
+              variant="outline"
+              className="h-11 font-semibold text-emerald-700 border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50"
+              onClick={sendWhatsApp}
+            >
+              <MessageCircle className="h-4 w-4 mr-2" />
+              Resend on WhatsApp
+            </Button>
+          )}
+
+          <Button
+            className="h-11 font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+            onClick={onBack}
+          >
+            Back to Live Tables
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // SCREEN 4 / HUB: TABLE BILL (Reception Table Management)
+  // --------------------------------------------------------------------------
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 animate-in fade-in duration-200">
       {error && (
-        <div className="rounded-2xl bg-destructive/10 p-4 text-sm text-destructive">
-          {error}
+        <div className="rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-700 flex items-center justify-between">
+          <span>{error}</span>
+          <button onClick={() => setError(null)} className="text-xs font-bold text-red-800">
+            Dismiss
+          </button>
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-background p-4">
+      {/* Header Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label="Back">
-            <ArrowLeft />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onBack}
+            className="text-slate-600 hover:text-slate-900 -ml-2"
+          >
+            <ArrowLeft className="h-4 w-4 mr-1.5" />
+            Live Tables
           </Button>
+          <div className="h-5 w-[1px] bg-slate-200" />
           <div>
-            <p className="text-xl font-bold tracking-tight">
-              Table {session.tableNumber}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {session.customerName || "Guest"} ·{" "}
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
+                Table {session.tableNumber}
+              </h1>
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-bold text-rose-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
+                Active Session
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {session.customerName || "Guest"} · Started at{" "}
               {new Date(session.startedAt).toLocaleTimeString("en-IN", {
                 hour: "numeric",
                 minute: "2-digit",
@@ -326,289 +888,316 @@ export default function TableSession({
             </p>
           </div>
         </div>
-        <div className="text-right">
-          <p className="text-xl font-bold">{formatPrice(session.billTotal)}</p>
-          <span
-            className={cn(
-              "mt-0.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold",
-              closed
-                ? session.paymentReceived
-                  ? "bg-emerald-500/10 text-emerald-600"
-                  : "bg-muted text-muted-foreground"
-                : session.paymentReceived
-                  ? "bg-emerald-500/10 text-emerald-600"
-                  : "bg-amber-500/10 text-amber-600"
-            )}
+
+        <div className="flex items-center gap-2 self-end sm:self-center">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={downloadInvoice}
+            disabled={action === "invoice"}
+            className="text-slate-700 font-medium"
           >
-            {closed ? "Closed" : session.paymentReceived ? "Paid" : "Unpaid"}
-          </span>
+            {action === "invoice" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+            ) : (
+              <Download className="h-3.5 w-3.5 mr-1.5" />
+            )}
+            PDF Bill
+          </Button>
+          <Button
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9 px-4 shadow-sm"
+            onClick={() => setViewMode("PAYMENT")}
+          >
+            Proceed to Payment
+          </Button>
         </div>
       </div>
 
-      {/* Rounds */}
-      {session.orders.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-          No orders placed in this session yet.
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {session.orders.map((order, i) => (
-            <div
-              key={order.id}
-              className="rounded-2xl border border-border bg-background p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-bold">Round {i + 1}</p>
-                <p className="text-xs text-muted-foreground">
-                  {new Date(order.createdAt).toLocaleTimeString("en-IN", {
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}
-                </p>
-              </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Left 2 Cols: Orders & Rounds */}
+        <div className="lg:col-span-2 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+              Order Rounds ({session.orders.length})
+            </h2>
+            <span className="text-xs text-slate-500">
+              Click round to view details or update status
+            </span>
+          </div>
 
-              <ul className="mt-2 space-y-1">
-                {order.items.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex justify-between gap-3 text-sm"
+          {session.orders.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+              <UtensilsCrossed className="h-8 w-8 mx-auto text-slate-300 mb-2" />
+              No orders placed in this session yet.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {session.orders.map((order, i) => {
+                const roundTotal = computeCartTotal(
+                  order.items.map((it) => ({ price: it.price, quantity: it.quantity }))
+                );
+                return (
+                  <div
+                    key={order.id}
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:border-slate-300"
                   >
-                    <span className="min-w-0 truncate">
-                      <span className="font-medium">{item.quantity}×</span>{" "}
-                      {item.name}
-                    </span>
-                    <span className="shrink-0 text-muted-foreground">
-                      {formatPrice(Number(item.price) * item.quantity)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 text-xs font-extrabold">
+                          #{i + 1}
+                        </span>
+                        <p className="font-bold text-sm text-slate-900">
+                          Order #{order.id.slice(-4).toUpperCase()}
+                        </p>
+                        <span className="text-xs text-slate-400">
+                          {new Date(order.createdAt).toLocaleTimeString("en-IN", {
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
 
-              <div className="mt-2 flex justify-between border-t border-border pt-2 text-sm">
-                <span className="text-muted-foreground">Round total</span>
-                <span className="font-semibold">
-                  {formatPrice(
-                    computeCartTotal(
-                      order.items.map((it) => ({
-                        price: it.price,
-                        quantity: it.quantity,
-                      }))
-                    )
-                  )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedOrderId(order.id);
+                          setViewMode("ORDER_STATUS");
+                        }}
+                        className={cn(
+                          "rounded-full border px-2.5 py-0.5 text-xs font-bold transition-all hover:scale-105",
+                          STATUS_STYLES[order.status]?.bg || "bg-slate-100 text-slate-700"
+                        )}
+                      >
+                        {STATUS_STYLES[order.status]?.label || order.status} →
+                      </button>
+                    </div>
+
+                    <ul className="mt-3 space-y-1.5">
+                      {order.items.map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex justify-between text-xs text-slate-700"
+                        >
+                          <span>
+                            <span className="font-bold text-slate-900">{item.quantity}×</span>{" "}
+                            {item.name}
+                          </span>
+                          <span className="text-slate-500 font-medium">
+                            {formatPrice(Number(item.price) * item.quantity)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {order.note && (
+                      <p className="mt-2.5 rounded-lg bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600 italic">
+                        Note: {order.note}
+                      </p>
+                    )}
+
+                    <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
+                      <div className="flex gap-2">
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          className="text-xs text-slate-600 hover:text-slate-900 font-semibold h-7"
+                          onClick={() => {
+                            setSelectedOrderId(order.id);
+                            setViewMode("ORDER_DETAILS");
+                          }}
+                        >
+                          View Details
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          className="text-xs text-emerald-700 hover:bg-emerald-50 font-semibold h-7"
+                          onClick={() => {
+                            setSelectedOrderId(order.id);
+                            setViewMode("ORDER_STATUS");
+                          }}
+                        >
+                          Update Status
+                        </Button>
+                      </div>
+                      <span className="text-xs font-bold text-slate-900">
+                        {formatPrice(roundTotal)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Right Col: Bill Breakdown & Quick Settlement */}
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                <Receipt className="h-4 w-4 text-emerald-600" />
+                Live Bill Breakdown
+              </h3>
+              <span className="text-xs font-semibold text-slate-500">
+                {session.orders.length} Rounds
+              </span>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between text-slate-600">
+                <span>Items Subtotal</span>
+                <span className="font-semibold text-slate-900">
+                  {formatPrice(breakdown.subtotal)}
                 </span>
               </div>
 
-              {/* Status selector */}
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {closed ? (
-                  <span
-                    className={cn(
-                      "rounded-full border px-2.5 py-1 text-xs font-semibold",
-                      STATUS_STYLES[order.status]
-                    )}
-                  >
-                    {order.status.charAt(0) + order.status.slice(1).toLowerCase()}
+              {discountPercent > 0 && (
+                <div className="flex justify-between text-emerald-700 font-medium">
+                  <span className="flex items-center gap-1">
+                    <Tag className="h-3 w-3" />
+                    Discount ({discountPercent}%)
                   </span>
-                ) : (
-                  ORDER_STATUS_FLOW.map((status) => (
-                    <button
-                      key={status}
-                      onClick={() => updateOrderStatus(order.id, status)}
-                      disabled={action === `status:${order.id}`}
-                      className={cn(
-                        "rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors",
-                        order.status === status
-                          ? STATUS_STYLES[status]
-                          : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-                      )}
-                    >
-                      {status === order.status && action === `status:${order.id}` ? (
-                        <Loader2 size={11} className="mr-1 inline animate-spin" />
-                      ) : null}
-                      {status.charAt(0) + status.slice(1).toLowerCase()}
-                    </button>
-                  ))
-                )}
-              </div>
-
-              {/* Kitchen note */}
-              {closed ? (
-                order.note ? (
-                  <p className="mt-3 rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">
-                    {order.note}
-                  </p>
-                ) : null
-              ) : (
-                <div className="mt-3 flex gap-2">
-                  <Input
-                    value={notes[order.id] ?? ""}
-                    onChange={(e) =>
-                      setNotes((prev) => ({
-                        ...prev,
-                        [order.id]: e.target.value,
-                      }))
-                    }
-                    placeholder="Message to kitchen (e.g. allergy, extra sauce)…"
-                    className="h-9 text-sm"
-                  />
-                  <Button
-                    variant="outline"
-                    size="icon-sm"
-                    onClick={() => updateOrderNote(order.id)}
-                    disabled={action === `note:${order.id}`}
-                    aria-label="Save kitchen note"
-                  >
-                    {action === `note:${order.id}` ? (
-                      <Loader2 className="animate-spin" />
-                    ) : (
-                      <Save />
-                    )}
-                  </Button>
+                  <span>-{formatPrice(discountAmount)}</span>
                 </div>
               )}
-            </div>
-          ))}
-        </div>
-      )}
 
-      {/* Customer details */}
-      <div className="rounded-2xl border border-border bg-background p-4">
-        <p className="font-bold">Customer details</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <Input
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
-            placeholder="Customer name"
-          />
-          <Input
-            value={customerWhatsApp}
-            onChange={(e) => setCustomerWhatsApp(e.target.value)}
-            placeholder="WhatsApp number (with country code)"
-            inputMode="tel"
-          />
+              <div className="flex justify-between text-slate-600">
+                <span>Restaurant GST (5%)</span>
+                <span className="font-semibold text-slate-900">
+                  {formatPrice(discountedTax)}
+                </span>
+              </div>
+
+              <div className="border-t border-slate-100 pt-2.5 flex justify-between items-baseline">
+                <span className="text-sm font-bold text-slate-900">Total Amount</span>
+                <span className="text-xl font-extrabold text-slate-900">
+                  {formatPrice(discountedTotal)}
+                </span>
+              </div>
+            </div>
+
+            {/* Discount Action */}
+            <div className="pt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full text-xs font-semibold text-slate-700 border-dashed"
+                onClick={() => {
+                  setTempDiscount(discountPercent ? String(discountPercent) : "");
+                  setDiscountModalOpen(true);
+                }}
+              >
+                <Percent className="h-3.5 w-3.5 mr-1.5 text-emerald-600" />
+                {discountPercent > 0 ? `Modify Discount (${discountPercent}%)` : "Add Discount / Promo"}
+              </Button>
+            </div>
+
+            {/* Settle / Proceed Button */}
+            <Button
+              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 text-xs shadow-sm"
+              onClick={() => setViewMode("PAYMENT")}
+            >
+              Proceed to Payment ({formatPrice(discountedTotal)})
+            </Button>
+          </div>
+
+          {/* Quick Customer Card */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <User className="h-3.5 w-3.5 text-slate-500" />
+                Customer Info
+              </span>
+              <Button
+                variant="ghost"
+                size="xs"
+                className="text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 h-6"
+                onClick={saveCustomer}
+                disabled={action === "customer"}
+              >
+                {action === "customer" ? <Loader2 className="h-3 w-3 animate-spin" /> : "Save"}
+              </Button>
+            </div>
+
+            <div className="space-y-2">
+              <Input
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="Customer name"
+                className="h-8 text-xs"
+              />
+              <Input
+                value={customerWhatsApp}
+                onChange={(e) => setCustomerWhatsApp(e.target.value)}
+                placeholder="WhatsApp (+91...)"
+                className="h-8 text-xs"
+                inputMode="tel"
+              />
+            </div>
+          </div>
         </div>
-        <Button
-          variant="outline"
-          className="mt-3"
-          onClick={saveCustomer}
-          disabled={action === "customer"}
-        >
-          {action === "customer" && <Loader2 className="animate-spin" />}
-          Save details
-        </Button>
       </div>
 
-      {/* Payment */}
-      <div className="rounded-2xl border border-border bg-background p-4">
-        <p className="font-bold">Payment</p>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          MenuFlow only records payment — collect it at the counter.
-        </p>
-
-        {session.paymentReceived ? (
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2.5 text-sm font-semibold text-emerald-600">
-            <CheckCircle2 size={16} />
-            Payment received{session.paymentMethod ? ` via ${session.paymentMethod}` : ""}
-          </div>
-        ) : closed ? null : (
-          <>
-            <div className="mt-3 grid grid-cols-4 gap-1.5">
-              {["CASH", "CARD", "UPI", "OTHER"].map((method) => (
+      {/* Discount Dialog */}
+      <Dialog open={discountModalOpen} onOpenChange={setDiscountModalOpen}>
+        <DialogContent className="sm:max-w-xs">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">Apply Discount</DialogTitle>
+            <DialogDescription className="text-xs">
+              Enter percentage discount for Table {session.tableNumber}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2 space-y-2">
+            <div className="relative">
+              <Input
+                type="number"
+                min="0"
+                max="100"
+                value={tempDiscount}
+                onChange={(e) => setTempDiscount(e.target.value)}
+                placeholder="e.g. 10"
+                className="pr-8"
+              />
+              <span className="absolute right-3 top-2.5 text-slate-400 font-bold text-sm">%</span>
+            </div>
+            <div className="flex gap-1.5">
+              {[5, 10, 15, 20].map((pct) => (
                 <button
-                  key={method}
-                  onClick={() => setPaymentMethod(method)}
-                  className={cn(
-                    "rounded-xl border px-2 py-2 text-xs font-semibold transition-colors",
-                    paymentMethod === method
-                      ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-                      : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-                  )}
+                  key={pct}
+                  type="button"
+                  onClick={() => setTempDiscount(String(pct))}
+                  className="flex-1 py-1 rounded-md border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
                 >
-                  {method}
+                  {pct}%
                 </button>
               ))}
             </div>
-            <Button
-              className="mt-3 w-full"
-              variant="secondary"
-              onClick={markPaid}
-              disabled={action === "paid"}
-            >
-              {action === "paid" && <Loader2 className="animate-spin" />}
-              Mark payment received
-            </Button>
-          </>
-        )}
-      </div>
-
-      {/* Invoice actions */}
-      <div className="space-y-2">
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Button
-            variant="outline"
-            onClick={sendWhatsApp}
-            disabled={!waPhone}
-            className="w-full"
-          >
-            <MessageCircle />
-            Send invoice on WhatsApp
-          </Button>
-          <Button
-            variant="outline"
-            onClick={downloadInvoice}
-            disabled={action === "invoice"}
-            className="w-full"
-          >
-            {action === "invoice" ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              <Download />
-            )}
-            Download invoice (PDF)
-          </Button>
-        </div>
-
-        {closed ? (
-          <div className="flex items-center justify-center rounded-xl bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground">
-            Session closed
           </div>
-        ) : (
-          <Dialog open={closeOpen} onOpenChange={setCloseOpen}>
-            <DialogContent className="sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle>Close table session?</DialogTitle>
-                <DialogDescription>
-                  Closing Table {session.tableNumber} marks the bill as paid and
-                  frees the table. This cannot be undone.
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  onClick={() => setCloseOpen(false)}
-                  disabled={action === "close"}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={closeSession}
-                  disabled={action === "close"}
-                >
-                  {action === "close" && <Loader2 className="animate-spin" />}
-                  Close table session
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        )}
-      </div>
-
-      {!closed && !session.paymentReceived && (
-        <p className="text-center text-xs text-muted-foreground">
-          Mark payment as received to close the table.
-        </p>
-      )}
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setDiscountPercent(0);
+                setDiscountModalOpen(false);
+              }}
+            >
+              Clear
+            </Button>
+            <Button
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+              size="sm"
+              onClick={() => {
+                setDiscountPercent(Number(tempDiscount) || 0);
+                setDiscountModalOpen(false);
+              }}
+            >
+              Apply Discount
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

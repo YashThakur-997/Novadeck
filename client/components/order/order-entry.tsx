@@ -1,7 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Armchair, Loader2, RefreshCw, UtensilsCrossed } from "lucide-react";
+import {
+  Armchair,
+  CheckCircle2,
+  HelpCircle,
+  Loader2,
+  Sparkles,
+  Utensils,
+} from "lucide-react";
+import Image from "next/image";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import type { Restaurant } from "@/lib/api";
 import {
@@ -19,7 +27,7 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
     useOrder();
   const [avail, setAvail] = useState<TableAvailability | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busyTable, setBusyTable] = useState<number | null>(null);
+  const [busy, setBusy] = useState<number | null>(null); // stores the table being joined
 
   const accent = restaurant.themeConfig?.primaryColor ?? DEFAULT_ACCENT;
   const resuming = hydrated && !!sessionId;
@@ -45,131 +53,174 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
     };
   }, [load]);
 
-  const start = async (table: number) => {
-    setBusyTable(table);
+  const handleTableSelect = async (tableNum: number) => {
+    if (busy !== null) return;
+    setBusy(tableNum);
     setError(null);
     try {
-      const session = await createOrJoinSession(slug, table);
+      const session = await createOrJoinSession(slug, tableNum);
       setSession(session.id, session.tableNumber);
       router.replace(`/${slug}/order/menu`);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not start your session"
       );
-      setBusyTable(null);
+      setBusy(null);
       load();
     }
   };
 
   return (
     <div
-      className="flex min-h-dvh flex-col bg-background"
+      className="flex min-h-dvh flex-col bg-[#f8faf9] dark:bg-background text-foreground font-sans selection:bg-emerald-500/20"
       style={{ "--accent": accent } as CSSProperties}
     >
-      <div className="mx-auto flex w-full max-w-sm flex-1 flex-col px-5 pt-12">
-        <span className="flex size-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-white shadow-lg">
-          <UtensilsCrossed size={22} />
-        </span>
-        <h1 className="mt-4 text-2xl font-bold tracking-tight">
-          {restaurant.name}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Where are you sitting? Pick your table to view the menu and order.
-        </p>
-
-        {resuming && (
-          <div className="mt-6 rounded-2xl border border-border bg-muted/40 p-4">
-            <p className="text-sm font-semibold">Welcome back!</p>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              You have an active session at{" "}
-              <span className="font-semibold text-foreground">
-                Table {tableNumber}
-              </span>
-              .
-            </p>
-            <button
-              onClick={() => router.replace(`/${slug}/order/menu`)}
-              className="mt-3 flex w-full items-center justify-center rounded-xl bg-[var(--accent)] py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-            >
-              Continue ordering
-            </button>
-            <button
-              onClick={clearSession}
-              className="mt-2 w-full rounded-xl py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              Start with a different table
-            </button>
-          </div>
-        )}
-
-        {!resuming && (
-          <div className="mt-6">
-            {error && <p className="mb-3 text-sm text-destructive">{error}</p>}
-
-            {avail === null ? (
-              <div className="grid grid-cols-3 gap-2.5">
-                {Array.from({ length: 12 }, (_, i) => (
-                  <div
-                    key={i}
-                    className="h-24 animate-pulse rounded-2xl border border-border bg-muted/60"
-                  />
-                ))}
-              </div>
-            ) : avail.available.length === 0 ? (
-              <div className="flex flex-col items-center rounded-2xl border border-dashed border-border py-14 text-center">
-                <span className="flex size-12 items-center justify-center rounded-full bg-muted">
-                  <Armchair size={20} className="text-muted-foreground" />
+      {/* Top Header with Brand */}
+      <header className="sticky top-0 z-20 border-b border-border/60 bg-background/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-md items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+              <Utensils size={18} />
+            </div>
+            <div>
+              <div className="flex items-center gap-1">
+                <span className="font-extrabold text-base tracking-tight text-foreground">
+                  Menu<span className="text-emerald-600">Flow</span>
                 </span>
-                <p className="mt-3 font-semibold">All tables are occupied</p>
-                <p className="mt-1 px-6 text-sm text-muted-foreground">
-                  We will show them here as soon as a seat frees up.
-                </p>
-                <button
-                  onClick={load}
-                  className="mt-4 flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted"
-                >
-                  <RefreshCw size={14} />
-                  Check again
-                </button>
               </div>
-            ) : (
-              <>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Pick a free table
-                </p>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {Array.from(
-                    { length: avail.tableCount },
-                    (_, i) => i + 1
-                  ).map((n) => {
-                    const isFree = avail.tables[n - 1]?.available;
-                    if (!isFree) return null;
-                    const isBusy = busyTable === n;
-                    return (
-                      <button
-                        key={n}
-                        onClick={() => start(n)}
-                        disabled={busyTable !== null}
-                        className="flex h-24 flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-background text-sm font-semibold shadow-sm transition-all hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-md disabled:pointer-events-none disabled:opacity-40"
-                      >
-                        {isBusy ? (
-                          <Loader2 size={20} className="animate-spin" />
-                        ) : (
-                          <Armchair size={20} className="text-[var(--accent)]" />
-                        )}
-                        <span>Table {n}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="mt-3 text-center text-xs text-muted-foreground">
-                  Occupied tables are hidden until the guests leave.
-                </p>
-              </>
-            )}
+              <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 tracking-wide uppercase">
+                Scan • Order • Enjoy
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => alert("Scan table QR code or click a table card to order food.")}
+            className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted transition-colors"
+            title="Help"
+          >
+            <HelpCircle size={18} />
+          </button>
+        </div>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pt-4 pb-8">
+        {/* Hero Ambiance Photo Card */}
+        <div className="relative h-44 w-full overflow-hidden rounded-2xl shadow-md border border-black/5">
+          <Image
+            src={
+              restaurant.imageUrl ||
+              "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80"
+            }
+            alt="Dining ambiance"
+            fill
+            priority
+            unoptimized
+            className="object-cover brightness-[0.75]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center text-white">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 backdrop-blur-md px-3 py-0.5 text-xs font-medium text-emerald-200 mb-2">
+              <Sparkles size={12} />
+              {restaurant.name}
+            </span>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight drop-shadow-md">
+              Good Food
+              <br />
+              Brings People Together
+            </h2>
+          </div>
+        </div>
+
+        {/* Resuming Session Banner if active */}
+        {resuming && (
+          <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50/80 dark:bg-emerald-950/20 p-4">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 size={18} className="text-emerald-600" />
+              <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-100">
+                Active Table Session
+              </p>
+            </div>
+            <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-300">
+              You are currently seated at{" "}
+              <span className="font-bold text-foreground">Table {tableNumber}</span>.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button
+                onClick={() => router.replace(`/${slug}/order/menu`)}
+                className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-[0.99]"
+              >
+                Continue Ordering
+              </button>
+              <button
+                onClick={clearSession}
+                className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                Switch Table
+              </button>
+            </div>
           </div>
         )}
-      </div>
+
+        {/* Table Card Grid — matching reference image */}
+        <div className="mt-5 rounded-2xl border border-border bg-background p-5 shadow-sm">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-4 text-center">
+            Pick a Free Table
+          </p>
+
+          {error && (
+            <div className="mb-4 rounded-xl bg-destructive/10 px-3 py-2 text-center text-xs font-medium text-destructive">
+              {error}
+            </div>
+          )}
+
+          {!avail ? (
+            <div className="flex flex-col items-center justify-center py-10 gap-2">
+              <Loader2 size={22} className="animate-spin text-emerald-600" />
+              <p className="text-xs text-muted-foreground">Loading tables…</p>
+            </div>
+          ) : avail.available.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-10 gap-2 text-center">
+              <Armchair size={32} className="text-muted-foreground/40" />
+              <p className="text-sm font-semibold text-muted-foreground">All tables are currently occupied</p>
+              <p className="text-xs text-muted-foreground">Please wait or ask our staff for assistance.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-3">
+              {avail.available.map((tableNum) => {
+                const isLoading = busy === tableNum;
+                return (
+                  <button
+                    key={tableNum}
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => handleTableSelect(tableNum)}
+                    className="group flex flex-col items-center justify-center rounded-2xl border-2 border-emerald-200 bg-white dark:bg-background hover:border-emerald-500 hover:shadow-md active:scale-[0.97] transition-all duration-150 p-4 gap-2 min-h-[90px] disabled:pointer-events-none disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    style={{
+                      boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
+                    }}
+                  >
+                    {isLoading ? (
+                      <Loader2 size={22} className="animate-spin text-emerald-600" />
+                    ) : (
+                      <Armchair size={22} className="text-emerald-600 group-hover:scale-110 transition-transform" />
+                    )}
+                    <span className="text-sm font-bold text-slate-800 dark:text-foreground">
+                      Table {tableNum}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {avail && (
+            <p className="mt-4 text-center text-[11px] text-emerald-700/80 dark:text-emerald-400/70 italic">
+              Occupied tables are hidden until the guests leave.
+            </p>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

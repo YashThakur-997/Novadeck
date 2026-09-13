@@ -309,18 +309,21 @@ export const getClientInvoicePdf = async (req: AuthRequest, res: Response) => {
 export const listTables = async (req: AuthRequest, res: Response) => {
   try {
     const restaurantId = req.user!.restaurantId!;
+    const includeAll = req.query.all === "true" || req.query.history === "true";
 
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
+    const whereClause: any = { restaurantId };
+    if (!includeAll) {
+      whereClause.OR = [
+        { status: "OPEN" },
+        { status: "CLOSED", closedAt: { gte: startOfToday } },
+      ];
+    }
+
     const sessions = await prisma.tableSession.findMany({
-      where: {
-        restaurantId,
-        OR: [
-          { status: "OPEN" },
-          { status: "CLOSED", closedAt: { gte: startOfToday } },
-        ],
-      },
+      where: whereClause,
       include: SESSION_INCLUDE,
       orderBy: { createdAt: "desc" },
     });
@@ -333,11 +336,29 @@ export const listTables = async (req: AuthRequest, res: Response) => {
         id: session.id,
         tableNumber: session.tableNumber,
         customerName: session.customerName,
+        customerWhatsApp: session.customerWhatsApp,
+        paymentMethod: session.paymentMethod,
         status: session.status,
         createdAt: session.createdAt,
+        closedAt: session.closedAt,
         orderCount: session.orders.length,
+        orders: session.orders.map((o, idx) => ({
+          id: o.id,
+          orderNumber: idx + 1,
+          status: o.status,
+          createdAt: o.createdAt,
+          note: o.note,
+          items: o.items.map((it) => ({
+            id: it.id,
+            menuItemId: it.menuItemId,
+            name: it.name,
+            price: it.price,
+            quantity: it.quantity,
+          })),
+        })),
         billTotal: computeBillTotal(session),
         paymentReceived: session.paymentReceived,
+        paymentReceivedAt: session.paymentReceivedAt,
         latestActivity,
       };
     });

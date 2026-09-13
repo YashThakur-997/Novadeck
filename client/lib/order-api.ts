@@ -58,12 +58,30 @@ export interface TableSummary {
   id: string;
   tableNumber: number;
   customerName: string | null;
+  customerWhatsApp?: string | null;
+  paymentMethod?: string | null;
   status: SessionStatus;
   createdAt: string;
+  closedAt?: string | null;
   orderCount: number;
   billTotal: string;
   paymentReceived: boolean;
+  paymentReceivedAt?: string | null;
   latestActivity: string;
+  orders?: {
+    id: string;
+    orderNumber: number;
+    status: OrderStatus;
+    createdAt: string;
+    note: string | null;
+    items: {
+      id: string;
+      menuItemId: string | null;
+      name: string;
+      price: string;
+      quantity: number;
+    }[];
+  }[];
 }
 
 export interface TableAvailability {
@@ -132,13 +150,60 @@ export async function placeOrder(
 }
 
 export const formatPrice = (value: string | number) =>
-  `₹${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+
+export const formatPriceWithDecimals = (value: string | number) =>
+  `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
 export const computeCartTotal = (rows: { price: string; quantity: number }[]) =>
   rows.reduce((sum, r) => sum + Number(r.price) * r.quantity, 0);
+
+export interface BillBreakdown {
+  subtotal: number;
+  tax: number; // 5% GST
+  taxRate: number;
+  discount: number;
+  total: number;
+}
+
+export const computeBillBreakdown = (
+  rawSubtotal: number,
+  discountAmount = 0
+): BillBreakdown => {
+  const subtotalAfterDiscount = Math.max(0, rawSubtotal - discountAmount);
+  // Standard 5% restaurant GST
+  const tax = Math.round(subtotalAfterDiscount * 0.05);
+  const total = subtotalAfterDiscount + tax;
+  return {
+    subtotal: rawSubtotal,
+    tax,
+    taxRate: 5,
+    discount: discountAmount,
+    total,
+  };
+};
+
+export const computeSessionBreakdown = (
+  session: TableSession | null,
+  discountAmount = 0
+): BillBreakdown => {
+  if (!session || !session.orders) {
+    return { subtotal: 0, tax: 0, taxRate: 5, discount: 0, total: 0 };
+  }
+  const rawSubtotal = session.orders.reduce((acc, order) => {
+    return (
+      acc +
+      order.items.reduce(
+        (sum, item) => sum + Number(item.price) * item.quantity,
+        0
+      )
+    );
+  }, 0);
+  return computeBillBreakdown(rawSubtotal, discountAmount);
+};
 
 export const flatMenu = (restaurant: Restaurant) =>
   restaurant.categories.flatMap((c) => c.items);
 
 export const findItem = (restaurant: Restaurant, itemId: string) =>
-  flatMenu(restaurant).find((i) => i.id === itemId);
+  flatMenu(restaurant).find((i) => i.id === itemId);

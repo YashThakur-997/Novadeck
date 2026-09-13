@@ -4,7 +4,8 @@ import { PrismaClient } from "@prisma/client";
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
 const adapter = new PrismaPg({
-	connectionString: process.env.DATABASE_URL,
+	connectionString:
+		process.env.DATABASE_URL ?? "postgresql://postgres:postgres@localhost:5432/novadeck",
 });
 
 const prisma = globalForPrisma.prisma || new PrismaClient({ adapter });

@@ -17,6 +17,7 @@ import LiveTables from "./live-tables";
 import MenuManager from "./menu-manager";
 import SettingsForm from "./settings-form";
 import OrderNotificationToast from "./order-notification-toast";
+import WaiterCallToast from "./waiter-call-toast";
 
 type Tab =
   | "tables"
@@ -63,6 +64,13 @@ export default function ClientDashboard() {
       <OrderNotificationToast
         onViewOrder={() => {
           setActive("orders");
+        }}
+      />
+
+      {/* Real-time Waiter Call ("ring the bell") Alerts */}
+      <WaiterCallToast
+        onViewTable={() => {
+          setActive("tables");
         }}
       />
     </>

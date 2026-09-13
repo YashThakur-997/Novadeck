@@ -24,6 +24,10 @@ import {
   releaseTable,
   getClientInvoicePdf,
 } from "../controllers/order.controller";
+import {
+  listWaiterCalls,
+  acknowledgeWaiterCall,
+} from "../controllers/waiter.controller";
 
 const router = Router();
 
@@ -59,5 +63,9 @@ router.patch("/tables/:sessionId", updateSession);
 router.post("/tables/:sessionId/transfer", transferSession);
 router.post("/tables/:sessionId/release", releaseTable);
 router.post("/tables/:sessionId/close", closeSession);
+
+// Waiter calls ("ring the bell")
+router.get("/waiter-calls", listWaiterCalls);
+router.post("/waiter-calls/:id/acknowledge", acknowledgeWaiterCall);
 
 export default router;

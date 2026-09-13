@@ -19,6 +19,7 @@ import BottomNav from "./bottom-nav";
 import MenuTab from "./menu-tab";
 import ReviewTab from "./review-tab";
 import SocialsTab from "./socials-tab";
+import WaiterBell from "./waiter-bell";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_ACCENT = "#16a34a";
@@ -208,6 +209,9 @@ export default function QRClientView({
           {activeTab === "review" && <ReviewTab restaurant={restaurant} />}
           {activeTab === "socials" && <SocialsTab restaurant={restaurant} />}
         </div>
+
+        {/* Floating Waiter Call Bell */}
+        <WaiterBell slug={restaurant.slug} tableCount={restaurant.tableCount} accent={accent} />
 
         {/* Floating Bottom Nav */}
         <BottomNav active={activeTab} onChange={setActiveTab} showMenu={showMenu} />

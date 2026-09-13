@@ -52,6 +52,54 @@ export function playOrderNotificationSound() {
   }
 }
 
+/**
+ * Distinct, attention-grabbing two-tone "ding-dong" used for waiter calls.
+ */
+export function playWaiterCallSound() {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    if (ctx.state === "suspended") {
+      ctx.resume().then(() => playWaiterTone(ctx)).catch(() => {});
+    } else {
+      playWaiterTone(ctx);
+    }
+  } catch (err) {
+    console.warn("Could not play waiter call sound:", err);
+  }
+}
+
+function playTone(
+  ctx: AudioContext,
+  frequency: number,
+  startAt: number,
+  duration: number,
+  volume: number,
+  type: OscillatorType = "sine"
+) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(frequency, startAt);
+  gain.gain.setValueAtTime(0, startAt);
+  gain.gain.linearRampToValueAtTime(volume, startAt + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, startAt + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(startAt);
+  osc.stop(startAt + duration + 0.05);
+}
+
+function playWaiterTone(ctx: AudioContext) {
+  const now = ctx.currentTime;
+  // "Ding-dong": E5 then C5 with a short gap
+  playTone(ctx, 659.25, now, 0.5, 0.45, "sine");
+  playTone(ctx, 523.25, now + 0.22, 0.6, 0.45, "sine");
+  // Subtle upper harmonic for a brighter ring
+  playTone(ctx, 1318.5, now, 0.4, 0.12);
+}
+
 function playChime(ctx: AudioContext) {
   const now = ctx.currentTime;
 

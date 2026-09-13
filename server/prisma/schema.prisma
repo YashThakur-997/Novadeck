@@ -24,6 +24,11 @@ enum SessionStatus {
   CLOSED
 }
 
+enum WaiterCallStatus {
+  PENDING
+  ACKNOWLEDGED
+}
+
 // AUTH / USER MODEL
 model User {
   id             String    @id @default(uuid())
@@ -59,6 +64,7 @@ model Restaurant {
   items         MenuItem[]
   sessions      TableSession[]
   orders        Order[]
+  waiterCalls   WaiterCall[]
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -165,4 +171,24 @@ model OrderItem {
   createdAt  DateTime @default(now())
 
   @@index([orderId])
+}
+
+// WAITER CALL = customer rings the bell at a table to summon staff
+model WaiterCall {
+  id             String           @id @default(uuid())
+  tableNumber    Int
+  sessionId      String?          // Optional link to the customer's table session
+  note           String?          // Optional extra info (e.g., "Need water" / "Bill please")
+  status         WaiterCallStatus @default(PENDING)
+  acknowledgedAt DateTime?
+
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([restaurantId])
+  @@index([restaurantId, status])
+  @@index([restaurantId, status, createdAt])
 }

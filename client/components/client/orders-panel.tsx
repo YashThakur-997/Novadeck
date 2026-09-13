@@ -17,10 +17,12 @@ import {
   ShoppingBag,
   Sparkles,
   Utensils,
+  Volume2,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import type { OrderStatus, TableSummary } from "@/lib/order-api";
 import { formatPrice } from "@/lib/order-api";
+import { playOrderNotificationSound } from "@/lib/order-sound";
 import { cn } from "@/lib/utils";
 
 type OrdersTab = "LIVE" | "TODAY" | "HISTORY";
@@ -234,13 +236,25 @@ export default function OrdersPanel() {
           </p>
         </div>
 
-        <button
-          onClick={() => fetchOrders()}
-          className="self-start sm:self-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-background text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-        >
-          <RefreshCw size={14} className={cn(loading && "animate-spin text-emerald-600")} />
-          <span>Sync Orders</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => playOrderNotificationSound()}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/60 transition-colors"
+            title="Test the order notification chime"
+          >
+            <Volume2 size={14} className="text-emerald-600" />
+            <span>Test Sound</span>
+          </button>
+
+          <button
+            onClick={() => fetchOrders()}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-background text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+          >
+            <RefreshCw size={14} className={cn(loading && "animate-spin text-emerald-600")} />
+            <span>Sync Orders</span>
+          </button>
+        </div>
       </div>
 
       {/* Tabs & Filters */}

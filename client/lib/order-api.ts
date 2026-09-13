@@ -123,6 +123,31 @@ export async function createOrJoinSession(
   return (await res.json()).session as TableSession;
 }
 
+export async function switchTableSession(
+  slug: string,
+  sessionId: string,
+  newTableNumber: number
+): Promise<TableSession> {
+  const res = await fetch(`${BASE}/${slug}/sessions/${sessionId}/switch-table`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ newTableNumber }),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()).session as TableSession;
+}
+
+export async function releaseTableSession(
+  slug: string,
+  sessionId: string
+): Promise<{ message: string }> {
+  const res = await fetch(`${BASE}/${slug}/sessions/${sessionId}/release`, {
+    method: "POST",
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
 export async function fetchSession(
   slug: string,
   sessionId: string

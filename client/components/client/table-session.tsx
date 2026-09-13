@@ -80,9 +80,17 @@ export default function TableSession({
   const [discountModalOpen, setDiscountModalOpen] = useState(false);
   const [tempDiscount, setTempDiscount] = useState<string>("");
 
+  // Table transfer & manual controls
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [editDetailsModalOpen, setEditDetailsModalOpen] = useState(false);
+  const [targetTableNum, setTargetTableNum] = useState<number | null>(null);
+  const [availableTables, setAvailableTables] = useState<number[]>([]);
+  const [totalTableCount, setTotalTableCount] = useState<number>(12);
+
   // Payment Form State
   const [customerName, setCustomerName] = useState("");
   const [customerWhatsApp, setCustomerWhatsApp] = useState("");
+  const [sessionNote, setSessionNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("UPI");
   const [sendWhatsAppOnPayment, setSendWhatsAppOnPayment] = useState(true);
 
@@ -93,17 +101,26 @@ export default function TableSession({
 
   const load = useCallback(async () => {
     try {
-      const data = await api<{ session: TableSession }>(
-        `/api/client/tables/${sessionId}`
-      );
+      const [data, tableData] = await Promise.all([
+        api<{ session: TableSession }>(`/api/client/tables/${sessionId}`),
+        api<{ tables: { tableNumber: number; status: string }[] }>("/api/client/tables").catch(() => null),
+      ]);
       setSession(data.session);
       if (data.session.status === "CLOSED") {
         setViewMode("COMPLETED");
+      }
+      if (tableData?.tables) {
+        const occupied = new Set(
+          tableData.tables.filter((t) => t.status === "OPEN" && t.tableNumber !== data.session.tableNumber).map((t) => t.tableNumber)
+        );
+        const free = Array.from({ length: totalTableCount }, (_, i) => i + 1).filter((n) => !occupied.has(n));
+        setAvailableTables(free);
       }
       if (!seededRef.current) {
         seededRef.current = true;
         setCustomerName(data.session.customerName ?? "");
         setCustomerWhatsApp(data.session.customerWhatsApp ?? "");
+        setSessionNote(data.session.note ?? "");
         setPaymentMethod(data.session.paymentMethod ?? "UPI");
         const next: Record<string, string> = {};
         data.session.orders.forEach((o) => {
@@ -117,7 +134,7 @@ export default function TableSession({
     } finally {
       setLoading(false);
     }
-  }, [api, sessionId]);
+  }, [api, sessionId, totalTableCount]);
 
   useEffect(() => {
     const initial = setTimeout(() => void load(), 0);
@@ -125,13 +142,77 @@ export default function TableSession({
   }, [load]);
 
   useEffect(() => {
-    api<{ name: string; slug: string }>("/api/client/settings")
+    api<{ name: string; slug: string; tableCount?: number }>("/api/client/settings")
       .then((s) => {
         setRestaurantName(s.name ?? "");
         setRestaurantSlug(s.slug ?? "");
+        if (s.tableCount) setTotalTableCount(s.tableCount);
       })
       .catch(() => {});
   }, [api]);
+
+  const handleTransfer = async () => {
+    if (!targetTableNum) return;
+    setAction("transfer");
+    try {
+      const data = await api<{ session: TableSession }>(
+        `/api/client/tables/${sessionId}/transfer`,
+        {
+          method: "POST",
+          body: JSON.stringify({ targetTableNumber: targetTableNum }),
+        }
+      );
+      setSession(data.session);
+      setTransferModalOpen(false);
+      setTargetTableNum(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not transfer table");
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const handleRelease = async () => {
+    const ok = window.confirm(
+      `Clear Table ${session?.tableNumber}? This will immediately mark the table as Available and free for guests.`
+    );
+    if (!ok) return;
+    setAction("release");
+    try {
+      await api(`/api/client/tables/${sessionId}/release`, {
+        method: "POST",
+      });
+      onClosed();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not release table");
+      setAction(null);
+    }
+  };
+
+  const handleSaveDetails = async () => {
+    setAction("saveDetails");
+    try {
+      const data = await api<{ session: TableSession }>(
+        `/api/client/tables/${sessionId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            customerName: customerName.trim() || null,
+            customerWhatsApp: customerWhatsApp.trim() || null,
+            note: sessionNote.trim() || null,
+          }),
+        }
+      );
+      setSession(data.session);
+      setEditDetailsModalOpen(false);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save details");
+    } finally {
+      setAction(null);
+    }
+  };
 
   const replaceOrder = (updated: Order) =>
     setSession((prev) =>
@@ -889,13 +970,44 @@ export default function TableSession({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-center">
+        <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setTargetTableNum(availableTables.length > 0 ? availableTables[0] : null);
+              setTransferModalOpen(true);
+            }}
+            className="text-slate-700 font-medium text-xs h-9"
+          >
+            Transfer Table
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setEditDetailsModalOpen(true)}
+            className="text-slate-700 font-medium text-xs h-9"
+          >
+            Edit Guest
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRelease}
+            disabled={action === "release"}
+            className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200 font-medium text-xs h-9"
+          >
+            {action === "release" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+            ) : null}
+            Clear Table
+          </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={downloadInvoice}
             disabled={action === "invoice"}
-            className="text-slate-700 font-medium"
+            className="text-slate-700 font-medium text-xs h-9"
           >
             {action === "invoice" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
@@ -1138,6 +1250,142 @@ export default function TableSession({
           </div>
         </div>
       </div>
+
+      {/* Transfer Table Dialog */}
+      <Dialog open={transferModalOpen} onOpenChange={setTransferModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">
+              Transfer Table {session.tableNumber}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Move this active session to another table. Table {session.tableNumber} will immediately show as Available.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2">
+            {availableTables.length === 0 ? (
+              <p className="rounded-xl bg-destructive/10 p-3 text-xs font-semibold text-destructive text-center">
+                All tables are currently occupied.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                <label className="text-xs font-bold text-slate-600 block">
+                  Select Destination Table:
+                </label>
+                <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto p-1">
+                  {availableTables.map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => setTargetTableNum(num)}
+                      className={cn(
+                        "rounded-xl border py-2.5 text-xs font-bold transition-all",
+                        targetTableNum === num
+                          ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
+                          : "border-slate-200 bg-white hover:border-emerald-500 text-slate-800"
+                      )}
+                    >
+                      Table {num}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setTransferModalOpen(false);
+                setTargetTableNum(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+              size="sm"
+              disabled={action === "transfer" || !targetTableNum}
+              onClick={handleTransfer}
+            >
+              {action === "transfer" ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Confirm Move
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Details Dialog */}
+      <Dialog open={editDetailsModalOpen} onOpenChange={setEditDetailsModalOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">
+              Edit Table {session.tableNumber} Details
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Update customer contact info and notes for kitchen / service.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2 space-y-3">
+            <div>
+              <label className="text-xs font-bold text-slate-600 block mb-1">
+                Customer Name
+              </label>
+              <Input
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="e.g. John Doe"
+                className="h-9 text-xs"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-600 block mb-1">
+                WhatsApp / Phone
+              </label>
+              <Input
+                value={customerWhatsApp}
+                onChange={(e) => setCustomerWhatsApp(e.target.value)}
+                placeholder="e.g. 9876543210"
+                className="h-9 text-xs"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-600 block mb-1">
+                Table / Service Note
+              </label>
+              <Input
+                value={sessionNote}
+                onChange={(e) => setSessionNote(e.target.value)}
+                placeholder="e.g. Birthday celebration, Window seat"
+                className="h-9 text-xs"
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditDetailsModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+              size="sm"
+              disabled={action === "saveDetails"}
+              onClick={handleSaveDetails}
+            >
+              {action === "saveDetails" ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Discount Dialog */}
       <Dialog open={discountModalOpen} onOpenChange={setDiscountModalOpen}>

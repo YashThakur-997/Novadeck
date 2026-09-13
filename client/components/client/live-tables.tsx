@@ -35,6 +35,12 @@ export default function LiveTables() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedTableNum, setSelectedTableNum] = useState<number | null>(null);
   const [creatingForTable, setCreatingForTable] = useState<number | null>(null);
+  const [guestName, setGuestName] = useState("");
+  const [guestWhatsApp, setGuestWhatsApp] = useState("");
+  const [guestNote, setGuestNote] = useState("");
+  const [transferringSession, setTransferringSession] = useState<{ id: string; tableNumber: number } | null>(null);
+  const [targetTableNum, setTargetTableNum] = useState<number | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
   const [filter, setFilter] = useState<"ALL" | "AVAILABLE" | "OCCUPIED" | "ORDER_IN_PROGRESS">("ALL");
 
   const refresh = useCallback(async () => {
@@ -76,6 +82,11 @@ export default function LiveTables() {
     }
   }
 
+  // Get list of currently free table numbers
+  const availableTableNumbers = Array.from({ length: totalTableCount }, (_, i) => i + 1).filter(
+    (num) => !activeSessionByTable.has(num)
+  );
+
   // Handle clicking a table
   const handleTableClick = (tableNum: number) => {
     const active = activeSessionByTable.get(tableNum);
@@ -83,30 +94,75 @@ export default function LiveTables() {
       setSelectedId(active.id);
       setSelectedTableNum(tableNum);
     } else {
-      // Prompt creating new session for this table
       setSelectedId(null);
       setSelectedTableNum(tableNum);
+      setGuestName("");
+      setGuestWhatsApp("");
+      setGuestNote("");
       setCreatingForTable(tableNum);
     }
   };
 
   const handleStartSession = async (tableNum: number) => {
-    if (!settings?.slug) return;
+    setActionBusy(true);
     try {
-      const res = await fetch(`/api/${settings.slug}/sessions`, {
+      const res = await api<{ session: any }>("/api/client/tables/manual-open", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tableNumber: tableNum }),
+        body: JSON.stringify({
+          tableNumber: tableNum,
+          customerName: guestName.trim() || undefined,
+          customerWhatsApp: guestWhatsApp.trim() || undefined,
+          note: guestNote.trim() || undefined,
+        }),
       });
-      const data = await res.json();
-      if (data.session) {
-        setSelectedId(data.session.id);
+      if (res.session) {
+        setSelectedId(res.session.id);
         setCreatingForTable(null);
-        refresh();
+        await refresh();
       }
     } catch (err) {
-      alert("Failed to start table session: " + String(err));
+      alert("Failed to start table session: " + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setActionBusy(false);
     }
+  };
+
+  const handleTransferTable = async () => {
+    if (!transferringSession || !targetTableNum) return;
+    setActionBusy(true);
+    try {
+      await api(`/api/client/tables/${transferringSession.id}/transfer`, {
+        method: "POST",
+        body: JSON.stringify({ targetTableNumber: targetTableNum }),
+      });
+      setTransferringSession(null);
+      setTargetTableNum(null);
+      await refresh();
+    } catch (err) {
+      alert("Failed to transfer table: " + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleQuickRelease = async (e: React.MouseEvent, session: TableSummary) => {
+    e.stopPropagation();
+    const ok = window.confirm(`Clear Table ${session.tableNumber}? This will immediately mark the table as Available.`);
+    if (!ok) return;
+    try {
+      await api(`/api/client/tables/${session.id}/release`, {
+        method: "POST",
+      });
+      await refresh();
+    } catch (err) {
+      alert("Failed to clear table: " + (err instanceof Error ? err.message : String(err)));
+    }
+  };
+
+  const handleOpenTransferModal = (e: React.MouseEvent, session: TableSummary) => {
+    e.stopPropagation();
+    setTransferringSession({ id: session.id, tableNumber: session.tableNumber });
+    setTargetTableNum(availableTableNumbers.length > 0 ? availableTableNumbers[0] : null);
   };
 
   const selected = tables?.find((t) => t.id === selectedId) ?? null;
@@ -124,22 +180,23 @@ export default function LiveTables() {
           onBack={() => {
             setSelectedId(null);
             setSelectedTableNum(null);
+            refresh();
           }}
         />
       ) : (
         <div className="space-y-6">
-          {/* Header & Status Legend matching Screen 1 */}
+          {/* Header & Status Legend */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
                 Live Tables
               </h1>
               <p className="mt-0.5 text-xs text-muted-foreground font-medium">
-                Real-time table status, incoming rounds and counter billing
+                Real-time table status, customer order tracking, and manual session control
               </p>
             </div>
 
-            {/* Status Legend matching Screen 1 */}
+            {/* Status Legend */}
             <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={() => setFilter(filter === "AVAILABLE" ? "ALL" : "AVAILABLE")}
@@ -197,7 +254,7 @@ export default function LiveTables() {
             </div>
           )}
 
-          {/* Grid of Tables 1 to N matching Reference Screen 1 */}
+          {/* Grid of Tables 1 to N */}
           {tables === null ? (
             <div className="flex items-center justify-center gap-2 py-20 text-xs text-muted-foreground">
               <Loader2 size={20} className="animate-spin text-emerald-600" />
@@ -225,7 +282,7 @@ export default function LiveTables() {
                       key={tableNum}
                       onClick={() => handleTableClick(tableNum)}
                       className={cn(
-                        "group relative flex flex-col justify-between rounded-3xl p-5 border shadow-sm transition-all duration-200 cursor-pointer select-none hover:-translate-y-1 hover:shadow-lg min-h-[140px]",
+                        "group relative flex flex-col justify-between rounded-3xl p-5 border shadow-sm transition-all duration-200 cursor-pointer select-none hover:-translate-y-1 hover:shadow-lg min-h-[160px]",
                         statusType === "AVAILABLE" &&
                           "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/40 hover:border-emerald-500",
                         statusType === "OCCUPIED" &&
@@ -234,7 +291,7 @@ export default function LiveTables() {
                           "bg-sky-50/70 dark:bg-sky-950/20 border-sky-200/80 dark:border-sky-800/40 hover:border-sky-500"
                       )}
                     >
-                      {/* Badge on top-right for orders count matching Screen 1 (e.g. '2' or '1') */}
+                      {/* Badge on top-right for orders count */}
                       {statusType === "ORDER_IN_PROGRESS" && session && (
                         <div className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-rose-500 text-[11px] font-extrabold text-white shadow-md">
                           {session.orderCount}
@@ -252,7 +309,7 @@ export default function LiveTables() {
                               statusType === "ORDER_IN_PROGRESS" && "text-sky-950 dark:text-sky-100"
                             )}
                           >
-                            {tableNum}
+                            Table {tableNum}
                           </p>
                           <p
                             className={cn(
@@ -266,7 +323,7 @@ export default function LiveTables() {
                               ? "Available"
                               : statusType === "OCCUPIED"
                                 ? "Occupied"
-                                : "Order"}
+                                : "Order In Progress"}
                           </p>
                         </div>
 
@@ -288,8 +345,30 @@ export default function LiveTables() {
                         </div>
                       </div>
 
+                      {/* Quick manual actions for active session */}
+                      {session && (
+                        <div className="mt-2 flex items-center gap-1.5 opacity-90 group-hover:opacity-100">
+                          <button
+                            type="button"
+                            onClick={(e) => handleOpenTransferModal(e, session)}
+                            className="rounded-lg bg-white/80 dark:bg-slate-900/80 border border-border px-2 py-0.5 text-[10px] font-bold text-foreground hover:bg-muted shadow-xs transition-colors"
+                            title="Move session to another table"
+                          >
+                            Transfer
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => handleQuickRelease(e, session)}
+                            className="rounded-lg bg-white/80 dark:bg-slate-900/80 border border-border px-2 py-0.5 text-[10px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 shadow-xs transition-colors"
+                            title="Clear table session immediately"
+                          >
+                            Clear Table
+                          </button>
+                        </div>
+                      )}
+
                       {/* Bottom details / bill total */}
-                      <div className="mt-4 pt-3 border-t border-black/5 dark:border-white/5 flex items-center justify-between">
+                      <div className="mt-3 pt-2.5 border-t border-black/5 dark:border-white/5 flex items-center justify-between">
                         {session ? (
                           <>
                             <span className="truncate text-xs text-muted-foreground font-medium">
@@ -301,7 +380,7 @@ export default function LiveTables() {
                           </>
                         ) : (
                           <span className="text-[11px] font-semibold text-emerald-700/80 dark:text-emerald-400/80">
-                            Ready for guests
+                            + Click to Open
                           </span>
                         )}
                       </div>
@@ -312,32 +391,140 @@ export default function LiveTables() {
             </div>
           )}
 
-          {/* New Session Dialog for Available Table */}
+          {/* New Manual Session Dialog for Available Table */}
           {creatingForTable !== null && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
-              <div className="w-full max-w-sm rounded-3xl border border-border bg-background p-6 shadow-2xl text-center">
-                <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 mb-3">
-                  <Armchair size={28} />
+              <div className="w-full max-w-sm rounded-3xl border border-border bg-background p-6 shadow-2xl text-left">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
+                    <Armchair size={24} />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-foreground">
+                      Open Table {creatingForTable}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Start a dining session to take orders or seat guests
+                    </p>
+                  </div>
                 </div>
-                <h3 className="text-lg font-bold text-foreground">
-                  Open Table {creatingForTable}?
-                </h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Start a dining session for Table {creatingForTable} to take orders or seat guests.
-                </p>
+
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                      Guest Name (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. John Doe"
+                      value={guestName}
+                      onChange={(e) => setGuestName(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                      WhatsApp / Phone (Optional)
+                    </label>
+                    <input
+                      type="tel"
+                      placeholder="e.g. 9876543210"
+                      value={guestWhatsApp}
+                      onChange={(e) => setGuestWhatsApp(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                      Note / Request (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Window seat, Birthday, High chair"
+                      value={guestNote}
+                      onChange={(e) => setGuestNote(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                </div>
 
                 <div className="mt-6 flex gap-2">
                   <button
+                    disabled={actionBusy}
                     onClick={() => setCreatingForTable(null)}
                     className="flex-1 rounded-xl border border-border py-2.5 text-xs font-bold text-muted-foreground hover:bg-muted"
                   >
                     Cancel
                   </button>
                   <button
+                    disabled={actionBusy}
                     onClick={() => handleStartSession(creatingForTable)}
-                    className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
+                    className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
                   >
-                    Open Table
+                    {actionBusy ? "Opening…" : "Open Table"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Quick Transfer Table Dialog */}
+          {transferringSession !== null && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
+              <div className="w-full max-w-sm rounded-3xl border border-border bg-background p-6 shadow-2xl text-left">
+                <h3 className="text-lg font-bold text-foreground">
+                  Transfer Table {transferringSession.tableNumber}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Move this active session and all its orders to another available table. Table {transferringSession.tableNumber} will immediately become free.
+                </p>
+
+                {availableTableNumbers.length === 0 ? (
+                  <p className="mt-4 rounded-xl bg-destructive/10 p-3 text-xs text-destructive font-semibold text-center">
+                    No available tables to transfer to right now.
+                  </p>
+                ) : (
+                  <div className="mt-4">
+                    <label className="text-xs font-bold text-muted-foreground block mb-2">
+                      Select Target Table:
+                    </label>
+                    <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto p-1">
+                      {availableTableNumbers.map((num) => (
+                        <button
+                          key={num}
+                          type="button"
+                          onClick={() => setTargetTableNum(num)}
+                          className={cn(
+                            "rounded-xl border py-2.5 text-xs font-bold transition-all",
+                            targetTableNum === num
+                              ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
+                              : "border-border bg-background hover:border-emerald-500 text-foreground"
+                          )}
+                        >
+                          Table {num}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-6 flex gap-2">
+                  <button
+                    disabled={actionBusy}
+                    onClick={() => {
+                      setTransferringSession(null);
+                      setTargetTableNum(null);
+                    }}
+                    className="flex-1 rounded-xl border border-border py-2.5 text-xs font-bold text-muted-foreground hover:bg-muted"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    disabled={actionBusy || !targetTableNum || availableTableNumbers.length === 0}
+                    onClick={handleTransferTable}
+                    className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    {actionBusy ? "Transferring…" : `Move to Table ${targetTableNum ?? ""}`}
                   </button>
                 </div>
               </div>

@@ -15,6 +15,8 @@ import type { Restaurant } from "@/lib/api";
 import {
   createOrJoinSession,
   fetchTableAvailability,
+  releaseTableSession,
+  switchTableSession,
   type TableAvailability,
 } from "@/lib/order-api";
 import { useOrder } from "@/lib/order-context";
@@ -58,7 +60,12 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
     setBusy(tableNum);
     setError(null);
     try {
-      const session = await createOrJoinSession(slug, tableNum);
+      let session;
+      if (sessionId) {
+        session = await switchTableSession(slug, sessionId, tableNum);
+      } else {
+        session = await createOrJoinSession(slug, tableNum);
+      }
       setSession(session.id, session.tableNumber);
       router.replace(`/${slug}/order/menu`);
     } catch (err) {
@@ -68,6 +75,18 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
       setBusy(null);
       load();
     }
+  };
+
+  const handleSwitchTableClick = async () => {
+    if (sessionId) {
+      try {
+        await releaseTableSession(slug, sessionId);
+      } catch {
+        // ignore
+      }
+    }
+    clearSession();
+    load();
   };
 
   return (
@@ -153,8 +172,8 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
                 Continue Ordering
               </button>
               <button
-                onClick={clearSession}
-                className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+                onClick={handleSwitchTableClick}
+                className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted active:scale-95 transition-all"
               >
                 Switch Table
               </button>

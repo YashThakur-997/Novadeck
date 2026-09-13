@@ -16,6 +16,7 @@ import PaymentsPanel from "./payments-panel";
 import LiveTables from "./live-tables";
 import MenuManager from "./menu-manager";
 import SettingsForm from "./settings-form";
+import OrderNotificationToast from "./order-notification-toast";
 
 type Tab =
   | "tables"
@@ -29,32 +30,41 @@ export default function ClientDashboard() {
   const [active, setActive] = useState<Tab>("tables");
 
   return (
-    <DashboardShell
-      role="CLIENT"
-      navItems={[
-        { id: "tables", label: "Tables", icon: Grid },
-        { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-        { id: "orders", label: "Orders", icon: ShoppingBag },
-        { id: "menu", label: "Menu", icon: UtensilsCrossed },
-        { id: "payments", label: "Payments", icon: CreditCard },
-        { id: "settings", label: "Settings", icon: SettingsIcon },
-      ]}
-      activeId={active}
-      onNavigate={(id) => setActive(id as Tab)}
-    >
-      {active === "tables" ? (
-        <LiveTables />
-      ) : active === "dashboard" ? (
-        <AnalyticsDashboard />
-      ) : active === "orders" ? (
-        <OrdersPanel />
-      ) : active === "menu" ? (
-        <MenuManager />
-      ) : active === "payments" ? (
-        <PaymentsPanel />
-      ) : (
-        <SettingsForm />
-      )}
-    </DashboardShell>
+    <>
+      <DashboardShell
+        role="CLIENT"
+        navItems={[
+          { id: "tables", label: "Tables", icon: Grid },
+          { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+          { id: "orders", label: "Orders", icon: ShoppingBag },
+          { id: "menu", label: "Menu", icon: UtensilsCrossed },
+          { id: "payments", label: "Payments", icon: CreditCard },
+          { id: "settings", label: "Settings", icon: SettingsIcon },
+        ]}
+        activeId={active}
+        onNavigate={(id) => setActive(id as Tab)}
+      >
+        {active === "tables" ? (
+          <LiveTables />
+        ) : active === "dashboard" ? (
+          <AnalyticsDashboard />
+        ) : active === "orders" ? (
+          <OrdersPanel />
+        ) : active === "menu" ? (
+          <MenuManager />
+        ) : active === "payments" ? (
+          <PaymentsPanel />
+        ) : (
+          <SettingsForm />
+        )}
+      </DashboardShell>
+
+      {/* Real-time Order Audio Chime & Floating Toast Alert */}
+      <OrderNotificationToast
+        onViewOrder={() => {
+          setActive("orders");
+        }}
+      />
+    </>
   );
 }

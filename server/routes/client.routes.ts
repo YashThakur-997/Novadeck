@@ -19,6 +19,9 @@ import {
   updateOrder,
   updateSession,
   closeSession,
+  manualOpenSession,
+  transferSession,
+  releaseTable,
   getClientInvoicePdf,
 } from "../controllers/order.controller";
 
@@ -48,10 +51,13 @@ router.delete("/items/:id", deleteMenuItem);
 
 // Live tables / orders
 router.get("/tables", listTables);
+router.post("/tables/manual-open", manualOpenSession);
 router.get("/tables/:sessionId", getTableSession);
 router.get("/tables/:sessionId/invoice.pdf", getClientInvoicePdf);
 router.patch("/tables/:sessionId/orders/:orderId", updateOrder);
 router.patch("/tables/:sessionId", updateSession);
+router.post("/tables/:sessionId/transfer", transferSession);
+router.post("/tables/:sessionId/release", releaseTable);
 router.post("/tables/:sessionId/close", closeSession);
 
 export default router;

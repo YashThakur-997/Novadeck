@@ -124,6 +124,11 @@ export const createMenuItem = async (req: AuthRequest, res: Response) => {
         .json({ error: "Name, price, and categoryId are required" });
     }
 
+    const parsedPrice = Number(price);
+    if (isNaN(parsedPrice) || parsedPrice < 0) {
+      return res.status(400).json({ error: "Price must be a non-negative number" });
+    }
+
     const category = await prisma.category.findFirst({
       where: { id: categoryId, restaurantId: req.user!.restaurantId! },
     });
@@ -171,6 +176,13 @@ export const updateMenuItem = async (req: AuthRequest, res: Response) => {
       });
       if (!category) {
         return res.status(404).json({ error: "Category not found" });
+      }
+    }
+
+    if (price !== undefined) {
+      const parsedPrice = Number(price);
+      if (isNaN(parsedPrice) || parsedPrice < 0) {
+        return res.status(400).json({ error: "Price must be a non-negative number" });
       }
     }
 

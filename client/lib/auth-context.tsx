@@ -28,7 +28,7 @@ export interface AuthContextValue {
   api: <T>(path: string, options?: RequestInit) => Promise<T>
 }
 
-const STORAGE_KEY = "vyntrasaas_auth"
+const STORAGE_KEY = "nexasaas_auth"
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 

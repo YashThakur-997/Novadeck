@@ -317,9 +317,16 @@ export default function PaymentsPanel() {
                 </tr>
               ) : (
                 filteredSessions.map((session) => {
-                  const billNumber = parseFloat(session.billTotal || "0");
-                  const subtotal = billNumber / 1.05;
-                  const gst = billNumber - subtotal;
+                  // Use true breakdown computed from actual item prices — no reverse-engineering
+                  const bd = computeSessionBreakdown(
+                    session.orders?.length
+                      ? (session as any)
+                      : null
+                  );
+                  // Prefer server-provided billTotal (tax-inclusive) for the total
+                  const totalBill = parseFloat(session.billTotal || "0") || bd.total;
+                  const subtotalAmt = bd.subtotal || (totalBill / 1.05);
+                  const gstAmt = bd.tax || (totalBill - subtotalAmt);
                   const method = session.paymentMethod || "CASH";
 
                   return (
@@ -368,12 +375,12 @@ export default function PaymentsPanel() {
 
                       {/* Subtotal */}
                       <td className="py-3.5 px-4 text-muted-foreground">
-                        {formatPrice(subtotal)}
+                        {formatPrice(subtotalAmt)}
                       </td>
 
                       {/* GST */}
                       <td className="py-3.5 px-4 text-muted-foreground">
-                        {formatPrice(gst)}
+                        {formatPrice(gstAmt)}
                       </td>
 
                       {/* Total Bill */}

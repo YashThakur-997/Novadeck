@@ -51,6 +51,9 @@ export interface TableSession {
   closedAt: string | null;
   restaurantId: string;
   orders: Order[];
+  subtotal?: string;
+  taxRate?: number;
+  taxAmount?: string;
   billTotal: string;
 }
 
@@ -64,6 +67,9 @@ export interface TableSummary {
   createdAt: string;
   closedAt?: string | null;
   orderCount: number;
+  subtotal?: string;
+  taxRate?: number;
+  taxAmount?: string;
   billTotal: string;
   paymentReceived: boolean;
   paymentReceivedAt?: string | null;
@@ -186,6 +192,7 @@ export const computeCartTotal = (rows: { price: string; quantity: number }[]) =>
 export interface BillBreakdown {
   subtotal: number;
   tax: number; // 5% GST
+  taxAmount: number;
   taxRate: number;
   discount: number;
   total: number;
@@ -202,6 +209,7 @@ export const computeBillBreakdown = (
   return {
     subtotal: rawSubtotal,
     tax,
+    taxAmount: tax,
     taxRate: 5,
     discount: discountAmount,
     total,
@@ -213,7 +221,7 @@ export const computeSessionBreakdown = (
   discountAmount = 0
 ): BillBreakdown => {
   if (!session || !session.orders) {
-    return { subtotal: 0, tax: 0, taxRate: 5, discount: 0, total: 0 };
+    return { subtotal: 0, tax: 0, taxAmount: 0, taxRate: 5, discount: 0, total: 0 };
   }
   const rawSubtotal = session.orders.reduce((acc, order) => {
     return (

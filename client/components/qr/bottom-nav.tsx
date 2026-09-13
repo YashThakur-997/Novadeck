@@ -7,7 +7,7 @@ type Tab = "menu" | "review" | "socials";
 
 const tabs: { id: Tab; label: string; icon: typeof UtensilsCrossed }[] = [
   { id: "menu", label: "Menu", icon: UtensilsCrossed },
-  { id: "review", label: "Review", icon: Star },
+  { id: "review", label: "Reviews", icon: Star },
   { id: "socials", label: "Socials", icon: Share2 },
 ];
 
@@ -25,28 +25,31 @@ export default function BottomNav({
   const visibleTabs = tabs.filter((tab) => showMenu || tab.id !== "menu");
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-50 border-t border-border bg-background/95 backdrop-blur-lg safe-area-pb">
-      <div className="mx-auto flex max-w-sm items-center justify-around py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        {visibleTabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = active === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => onChange(tab.id)}
-              className={cn(
-                "flex flex-col items-center gap-1 px-4 py-1 text-xs font-medium transition-colors",
-                isActive
-                  ? "text-[var(--accent)]"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Icon size={22} strokeWidth={isActive ? 2.2 : 1.8} />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+    <div className="fixed bottom-0 inset-x-0 z-50 pointer-events-none flex justify-center pb-3 px-4">
+      <nav className="pointer-events-auto w-full max-w-md rounded-2xl border border-border/80 bg-background/90 backdrop-blur-xl shadow-xl px-2 py-1.5 safe-area-pb">
+        <div className="flex items-center justify-around">
+          {visibleTabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = active === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => onChange(tab.id)}
+                className={cn(
+                  "flex flex-1 flex-col items-center gap-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all active:scale-95",
+                  isActive
+                    ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                )}
+              >
+                <Icon size={20} className={isActive && tab.id === "review" ? "fill-amber-400 text-amber-400" : undefined} strokeWidth={isActive ? 2.3 : 1.8} />
+                <span className="text-[11px] leading-tight">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
   );
 }
+

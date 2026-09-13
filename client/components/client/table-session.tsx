@@ -322,7 +322,7 @@ export default function TableSession({
     if (!session) return;
     setAction("invoice");
     try {
-      const raw = localStorage.getItem("vyntrasaas_auth");
+      const raw = localStorage.getItem("nexasaas_auth");
       const token = raw ? ((JSON.parse(raw) as { token?: string }).token ?? "") : "";
       const res = await fetch(`/api/client/tables/${session.id}/invoice.pdf`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},

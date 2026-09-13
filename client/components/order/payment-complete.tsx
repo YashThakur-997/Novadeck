@@ -1,14 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Check,
   CheckCircle2,
   ChevronRight,
   Download,
+  ExternalLink,
   FileText,
+  Heart,
   Loader2,
   MessageCircle,
+  MessageSquareHeart,
   Phone,
   Sparkles,
   Star,
@@ -43,19 +47,31 @@ export default function PaymentComplete({
       }, 0)
     : 0;
 
-  const { total } = computeBillBreakdown(rawSubtotal);
+  const { subtotal, taxAmount, total } = computeBillBreakdown(rawSubtotal);
   const phone = session?.customerWhatsApp || "+91 98765 43210";
+
+  const googleReviewUrl = restaurant.socialLinks?.googleReviewId
+    ? `https://search.google.com/local/writereview?placeid=${restaurant.socialLinks.googleReviewId}`
+    : null;
 
   const handleReviewSubmit = () => {
     setReviewSubmitted(true);
     setShowReviewModal(false);
   };
 
+  const handleGoogleReviewClick = () => {
+    if (googleReviewUrl) {
+      window.open(googleReviewUrl, "_blank", "noopener,noreferrer");
+    } else {
+      router.push(`/${slug}?tab=review`);
+    }
+  };
+
   return (
     <OrderScaffold restaurant={restaurant} showBack={false}>
-      <div className="px-4 pt-6 pb-12">
+      <div className="px-4 pt-6 pb-16 max-w-sm mx-auto">
         {error && (
-          <div className="rounded-2xl bg-destructive/10 p-4 text-xs font-medium text-destructive">
+          <div className="rounded-2xl bg-destructive/10 p-4 text-xs font-medium text-destructive mb-4">
             {error}
           </div>
         )}
@@ -63,157 +79,123 @@ export default function PaymentComplete({
         {!session && !error && (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <Loader2 size={24} className="animate-spin text-emerald-600 mb-2" />
-            <p className="text-xs text-muted-foreground">Loading final receipt…</p>
+            <p className="text-xs text-muted-foreground">Loading your receipt…</p>
           </div>
         )}
 
         {session && (
-          <div className="flex flex-col items-center text-center">
-            {/* Big Green Check Circle matching Screen 8 */}
-            <div className="flex size-20 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg shadow-emerald-600/25">
+          <div className="flex flex-col items-center text-center space-y-5">
+            {/* Celebration Badge */}
+            <div className="flex size-20 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xl shadow-emerald-600/30 animate-in zoom-in-50">
               <Check size={40} strokeWidth={3} />
             </div>
 
-            <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-foreground">
-              Payment Successful!
-            </h1>
-
-            <p className="mt-2 text-3xl font-black text-emerald-700 dark:text-emerald-400">
-              {formatPrice(total || session.billTotal)}
-            </p>
-
-            <p className="mt-2 max-w-xs text-xs text-muted-foreground leading-relaxed">
-              Your table session is complete.
-              <br />
-              Thank you for dining with us!
-            </p>
-
-            {/* Bill Sent to WhatsApp Info Box matching Screen 8 */}
-            <div className="mt-6 w-full rounded-2xl border border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/20 p-4">
-              <div className="flex items-center justify-center gap-2 text-xs font-bold text-emerald-950 dark:text-emerald-200">
-                <MessageCircle size={15} className="text-emerald-600" />
-                <span>Bill has been sent to</span>
-              </div>
-              <p className="mt-1 text-sm font-extrabold text-emerald-700 dark:text-emerald-400">
-                {phone}
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 mb-2">
+                <CheckCircle2 size={13} />
+                Payment Received by Staff
+              </span>
+              <h1 className="text-2xl font-black tracking-tight text-foreground">
+                Payment Successful!
+              </h1>
+              <p className="mt-1 text-3xl font-black text-emerald-600 dark:text-emerald-400">
+                {formatPrice(total || session.billTotal)}
+              </p>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                {tableNumber ? `Table ${tableNumber} • ` : ""}
+                {session.orders.length} {session.orders.length === 1 ? "round" : "rounds"} settled
               </p>
             </div>
 
-            {/* View / Download Bill Button matching Screen 8 */}
-            <a
-              href={`/api/${slug}/sessions/${sessionId}/invoice.pdf`}
-              download
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-background py-3.5 text-sm font-bold text-foreground shadow-xs transition-all hover:bg-muted active:scale-[0.99]"
-            >
-              <FileText size={16} />
-              View Bill
-            </a>
-
-            {/* Leave a review card matching Screen 8 */}
-            <div className="mt-6 w-full rounded-2xl border border-border bg-background p-4 shadow-sm text-left">
-              {reviewSubmitted ? (
-                <div className="flex items-center gap-3 text-emerald-700 dark:text-emerald-400">
-                  <CheckCircle2 size={20} />
-                  <div>
-                    <p className="text-xs font-bold">Thank you for your review!</p>
-                    <p className="text-[11px] text-muted-foreground">
-                      We hope to welcome you back soon.
-                    </p>
-                  </div>
+            {/* Google Review Prompt Card */}
+            <div className="w-full rounded-2xl border-2 border-amber-400/40 bg-gradient-to-br from-amber-50/80 via-background to-amber-50/40 dark:from-amber-950/30 dark:via-card dark:to-amber-950/10 p-5 shadow-sm text-left">
+              <div className="flex items-start gap-3">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-500">
+                  <Star size={22} className="fill-amber-400 text-amber-400" />
                 </div>
-              ) : (
+                <div className="flex-1">
+                  <h3 className="text-sm font-extrabold text-foreground">
+                    Enjoyed your food at {restaurant.name}?
+                  </h3>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Leave a quick 5-star Google review to support our kitchen and staff!
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-col sm:flex-row gap-2">
                 <button
-                  onClick={() => setShowReviewModal(true)}
-                  className="group flex w-full items-center justify-between"
+                  onClick={handleGoogleReviewClick}
+                  className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 px-4 text-xs font-black text-white shadow-md shadow-amber-900/20 hover:brightness-105 active:scale-[0.98] transition-all"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
-                      <Star size={18} className="fill-amber-500" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-foreground">
-                        Enjoyed your experience?
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Leave a review (optional)
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronRight
-                    size={18}
-                    className="text-muted-foreground group-hover:translate-x-0.5 transition-transform"
-                  />
+                  <Star size={14} className="fill-white" />
+                  <span>Give Google Review ⭐</span>
+                  <ExternalLink size={12} className="opacity-80" />
                 </button>
-              )}
+
+                <Link
+                  href={`/${slug}?tab=review`}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background py-3 px-3 text-xs font-bold text-foreground hover:bg-muted active:scale-[0.98] transition-all"
+                >
+                  <MessageSquareHeart size={14} className="text-pink-500" />
+                  <span>AI Reviewer</span>
+                </Link>
+              </div>
             </div>
 
-            {/* Review Modal Dialog */}
-            {showReviewModal && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
-                <div className="w-full max-w-sm rounded-3xl border border-border bg-background p-6 shadow-2xl text-center">
-                  <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-500 mb-3">
-                    <Sparkles size={24} />
+            {/* Bill Sent Info Box */}
+            {session.customerWhatsApp && (
+              <div className="w-full rounded-2xl border border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/20 p-3.5 flex items-center justify-between gap-3 text-left">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex size-8 items-center justify-center rounded-lg bg-emerald-600/10 text-emerald-600">
+                    <MessageCircle size={16} />
                   </div>
-                  <h3 className="text-base font-bold text-foreground">
-                    Rate Your Experience
-                  </h3>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    How was your food and service at {restaurant.name}?
-                  </p>
-
-                  <div className="my-5 flex justify-center gap-2">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => setRating(star)}
-                        className="p-1.5 transition-transform active:scale-125"
-                      >
-                        <Star
-                          size={28}
-                          className={
-                            star <= rating
-                              ? "fill-amber-400 text-amber-400"
-                              : "text-muted-foreground/30"
-                          }
-                        />
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowReviewModal(false)}
-                      className="flex-1 rounded-xl border border-border bg-background py-2.5 text-xs font-bold text-muted-foreground hover:bg-muted"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleReviewSubmit}
-                      className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
-                    >
-                      Submit
-                    </button>
+                  <div>
+                    <span className="text-[11px] text-muted-foreground block">
+                      Receipt sent on WhatsApp
+                    </span>
+                    <span className="text-xs font-bold text-foreground">
+                      {session.customerWhatsApp}
+                    </span>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Return to Start / New Dining Button */}
-            <button
-              onClick={() => {
-                clearSession();
-                router.push(`/${slug}/order`);
-              }}
-              className="mt-6 text-xs font-semibold text-muted-foreground hover:text-foreground underline underline-offset-4"
+            {/* Download Invoice Button */}
+            <a
+              href={`/api/${slug}/sessions/${sessionId}/invoice.pdf`}
+              download
+              className="w-full flex items-center justify-center gap-2 rounded-2xl border border-border/80 bg-card py-3.5 px-4 text-xs font-bold text-foreground shadow-2xs hover:bg-muted active:scale-[0.99] transition-all"
             >
-              Start a new table session
-            </button>
+              <FileText size={16} className="text-emerald-600" />
+              <span>Download Official Tax Invoice (PDF)</span>
+              <Download size={14} className="text-muted-foreground ml-auto" />
+            </a>
+
+            {/* Secondary Actions */}
+            <div className="pt-2 flex flex-col items-center gap-3">
+              <Link
+                href={`/${slug}`}
+                onClick={() => clearSession()}
+                className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+              >
+                Back to {restaurant.name} Home
+              </Link>
+              <button
+                onClick={() => {
+                  clearSession();
+                  router.push(`/${slug}/order`);
+                }}
+                className="text-[11px] text-muted-foreground hover:text-foreground underline underline-offset-2"
+              >
+                Start a new dining session
+              </button>
+            </div>
           </div>
         )}
       </div>
     </OrderScaffold>
   );
-}
+}
+

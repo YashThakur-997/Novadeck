@@ -24,42 +24,46 @@ export interface InvoiceData {
   paymentMethod: string | null;
   paymentReceived: boolean;
   orders: InvoiceOrderData[];
+  subtotal: number;
+  taxRate: number;
+  taxAmount: number;
   billTotal: string;
 }
 
-const ACCENT = "#6d28d9";
-const INK = "#111827";
-const MUTED = "#6b7280";
-const RULE = "#e5e7eb";
-const BAND = "#f3f4f6";
+const ACCENT = "#059669"; // Emerald 600
+const DARK = "#0f172a";   // Slate 900
+const INK = "#1e293b";    // Slate 800
+const MUTED = "#64748b";  // Slate 500
+const RULE = "#e2e8f0";   // Slate 200
+const BAND = "#f8fafc";   // Slate 50
 
-// ASCII-safe INR amounts — pdfkit's built-in fonts cannot embed the ₹ glyph,
-// so we use the "Rs" prefix for consistent rendering in every viewer.
+// ASCII-safe INR amounts — pdfkit's built-in Helvetica cannot embed the unicode ₹ glyph,
+// so we use the clean "Rs." prefix for 100% reliable rendering in all PDF viewers.
 const money = (value: number | string) =>
-  `Rs ${new Intl.NumberFormat("en-IN", {
+  `Rs. ${new Intl.NumberFormat("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(Number(value))}`;
+  }).format(Number(value || 0))}`;
 
-const M = 48;
+const M = 40;
 const W = 595.28;
 const LEFT = M;
 const RIGHT = W - M;
 
-// Item columns (right-aligned cells hug the "R" edges)
-const NAME_MAX = RIGHT - 210; // 337 — name column stops here
-const COL_QTY_R = RIGHT - 170; // 377
-const COL_RATE_R = RIGHT - 106; // 441
-const COL_AMT_R = RIGHT; // 547
+// Item columns
+const COL_NUM_W = 24;
+const NAME_MAX = RIGHT - 190;
+const COL_QTY_R = RIGHT - 145;
+const COL_RATE_R = RIGHT - 85;
+const COL_AMT_R = RIGHT - 8;
 
-// Right meta column (label ends at 377, value ends at 547)
-const META_LABEL_R = RIGHT - 170;
+const META_LABEL_R = RIGHT - 150;
 const META_VALUE_R = RIGHT;
+
+let doc: InstanceType<typeof PDFDocument>;
 
 const rightCell = (text: string, x: number, y: number, width: number) =>
   doc.text(text, x - width, y, { width, align: "right" });
-
-let doc: InstanceType<typeof PDFDocument>;
 
 export const buildInvoicePdf = (data: InvoiceData): Promise<Buffer> =>
   new Promise((resolve, reject) => {
@@ -67,8 +71,9 @@ export const buildInvoicePdf = (data: InvoiceData): Promise<Buffer> =>
       size: "A4",
       margin: M,
       info: {
-        Title: `${data.restaurantName} — Invoice ${data.invoiceNumber}`,
+        Title: `${data.restaurantName} — Tax Invoice ${data.invoiceNumber}`,
         Author: data.restaurantName,
+        Subject: "Restaurant Dining Bill",
       },
     });
 
@@ -77,159 +82,228 @@ export const buildInvoicePdf = (data: InvoiceData): Promise<Buffer> =>
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
 
-    const META_ROW = 22;
-    let y = 62;
+    let y = 35;
 
-    // Top band + header
-    doc.rect(0, 0, W, 8).fill(ACCENT);
+    // Top Brand Accent Line
+    doc.rect(0, 0, W, 6).fill(ACCENT);
 
-    doc.font("Helvetica-Bold").fontSize(24).fillColor(INK);
-    doc.text(data.restaurantName, LEFT, y, { width: NAME_MAX, lineBreak: false });
+    // Restaurant Name + Document Header
+    doc.font("Helvetica-Bold").fontSize(22).fillColor(DARK);
+    doc.text(data.restaurantName, LEFT, y, { width: 340, lineBreak: false });
 
-    doc.font("Helvetica-Bold").fontSize(14).fillColor(ACCENT);
-    rightCell("INVOICE", RIGHT, y + 4, 90);
+    doc.font("Helvetica-Bold").fontSize(13).fillColor(ACCENT);
+    rightCell("TAX INVOICE", RIGHT, y + 2, 160);
 
+    y += 24;
     doc.font("Helvetica").fontSize(9).fillColor(MUTED);
+    doc.text("ORIGINAL FOR RECIPIENT • RESTAURANT BILL", LEFT, y, { width: 320 });
     rightCell(
-      `Issued ${new Date(data.startedAt).toLocaleString("en-IN", {
+      new Date(data.startedAt).toLocaleString("en-IN", {
         day: "2-digit",
         month: "short",
         year: "numeric",
         hour: "numeric",
         minute: "2-digit",
-      })}`,
+        hour12: true,
+      }),
       RIGHT,
-      y + 26,
-      170
+      y,
+      200
     );
-    y += 50;
+
+    y += 18;
     doc.moveTo(LEFT, y).lineTo(RIGHT, y).lineWidth(1).strokeColor(RULE).stroke();
+    y += 14;
 
-    // Meta grid
-    y += META_ROW;
-    const metaStart = y;
+    // Two-Column Metadata Box
+    const metaBoxY = y;
+    doc.roundedRect(LEFT, metaBoxY, RIGHT - LEFT, 68, 6).fill(BAND);
+    doc.roundedRect(LEFT, metaBoxY, RIGHT - LEFT, 68, 6).lineWidth(0.5).strokeColor(RULE).stroke();
 
-    const drawMetaRow = (yRow: number, pair: [string, string]) => {
-      doc.font("Helvetica-Bold").fontSize(9).fillColor(MUTED);
-      doc.text(pair[0], LEFT, yRow, { width: 70, lineBreak: false });
-      doc.font("Helvetica").fontSize(11).fillColor(INK);
-      doc.text(pair[1], LEFT + 78, yRow, {
-        width: META_LABEL_R - (LEFT + 78),
-        height: META_ROW - 4,
-        ellipsis: true,
-      });
-    };
+    const mPad = 10;
+    const mRowH = 16;
+    let mLeftY = metaBoxY + mPad;
 
-    drawMetaRow(y, ["Billed to", data.customerName || "Walk-in guest"]);
-    y += META_ROW;
-    drawMetaRow(y, [
-      "Contact",
-      data.customerWhatsApp
-        ? `+${data.customerWhatsApp.replace(/\D/g, "")}`
-        : "—",
-    ]);
+    // Left Column: Customer & Table Info
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(MUTED);
+    doc.text("Customer:", LEFT + mPad, mLeftY, { width: 60 });
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(DARK);
+    doc.text(data.customerName || "Walk-in Guest", LEFT + mPad + 60, mLeftY, { width: 170, ellipsis: true });
 
-    const rightMeta: Array<[string, string]> = [
-      ["Invoice No", data.invoiceNumber],
-      ["Table", String(data.tableNumber)],
-      [
-        "Status",
-        data.paymentReceived
-          ? `PAID${data.paymentMethod ? ` · ${data.paymentMethod}` : ""}`
-          : "UNPAID",
-      ],
-    ];
-    let ry = metaStart;
-    for (const [label, value] of rightMeta) {
-      doc.font("Helvetica-Bold").fontSize(9).fillColor(MUTED);
-      rightCell(label, META_LABEL_R, ry, 90);
-      doc.font("Helvetica").fontSize(11).fillColor(INK);
-      rightCell(value, META_VALUE_R, ry, 166);
-      ry += META_ROW;
+    mLeftY += mRowH;
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(MUTED);
+    doc.text("Contact:", LEFT + mPad, mLeftY, { width: 60 });
+    doc.font("Helvetica").fontSize(9.5).fillColor(INK);
+    doc.text(data.customerWhatsApp ? `+${data.customerWhatsApp.replace(/\D/g, "")}` : "Not Provided", LEFT + mPad + 60, mLeftY, { width: 170 });
+
+    mLeftY += mRowH;
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(MUTED);
+    doc.text("Table:", LEFT + mPad, mLeftY, { width: 60 });
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(ACCENT);
+    doc.text(`Table ${data.tableNumber}`, LEFT + mPad + 60, mLeftY, { width: 170 });
+
+    // Right Column: Invoice & Payment Info
+    let mRightY = metaBoxY + mPad;
+    const rLabelX = RIGHT - 220;
+    const rValX = RIGHT - mPad;
+
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(MUTED);
+    rightCell("Invoice No:", rLabelX, mRightY, 90);
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(DARK);
+    rightCell(data.invoiceNumber, rValX, mRightY, 120);
+
+    mRightY += mRowH;
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(MUTED);
+    rightCell("Payment Mode:", rLabelX, mRightY, 90);
+    doc.font("Helvetica").fontSize(9.5).fillColor(INK);
+    rightCell(data.paymentMethod ? data.paymentMethod.toUpperCase() : "Counter Settlement", rValX, mRightY, 120);
+
+    mRightY += mRowH;
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(MUTED);
+    rightCell("Payment Status:", rLabelX, mRightY, 90);
+    if (data.paymentReceived) {
+      doc.font("Helvetica-Bold").fontSize(9.5).fillColor(ACCENT);
+      rightCell("PAID (SETTLED)", rValX, mRightY, 120);
+    } else {
+      doc.font("Helvetica-Bold").fontSize(9.5).fillColor("#dc2626");
+      rightCell("PENDING", rValX, mRightY, 120);
     }
 
-    y = Math.max(y + 14, ry + 6);
+    y = metaBoxY + 80;
 
-    // Items table
-    doc.rect(LEFT, y, RIGHT - LEFT, 20).fill(BAND);
-    doc.font("Helvetica-Bold").fontSize(9).fillColor(MUTED);
-    doc.text("ITEM", LEFT + 8, y + 6);
-    rightCell("QTY", COL_QTY_R, y + 6, 36);
+    // Items Table Header
+    doc.rect(LEFT, y, RIGHT - LEFT, 22).fill(DARK);
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#ffffff");
+    doc.text("#", LEFT + 8, y + 6, { width: COL_NUM_W });
+    doc.text("ITEM DESCRIPTION", LEFT + 8 + COL_NUM_W, y + 6);
+    rightCell("QTY", COL_QTY_R, y + 6, 40);
     rightCell("RATE", COL_RATE_R, y + 6, 60);
-    rightCell("AMOUNT", COL_AMT_R, y + 6, 92);
-    y += 24;
+    rightCell("TOTAL", COL_AMT_R, y + 6, 80);
+    y += 26;
 
     if (data.orders.length === 0) {
-      doc.font("Helvetica").fontSize(11).fillColor(MUTED);
-      doc.text("No items in this invoice.", LEFT, y);
-      y += 22;
+      doc.font("Helvetica").fontSize(10).fillColor(MUTED);
+      doc.text("No items billed.", LEFT + 8, y);
+      y += 24;
     }
+
+    let globalItemNum = 1;
 
     for (const [orderIndex, order] of data.orders.entries()) {
-      doc.font("Helvetica-Bold").fontSize(8.5).fillColor(MUTED);
-      doc.text(
-        `ROUND ${orderIndex + 1} · ${order.status.replace(/_/g, " ").toUpperCase()}`,
-        LEFT,
-        y
-      );
-      y += 13;
-
-      for (const item of order.items) {
-        const line = 14;
-        doc.font("Helvetica").fontSize(9.5).fillColor(INK);
-        doc.text(item.name, LEFT, y, {
-          width: NAME_MAX - LEFT,
-          height: line,
-          ellipsis: true,
-        });
-        rightCell(String(item.quantity), COL_QTY_R, y, 36);
-        rightCell(money(item.price), COL_RATE_R, y, 60);
-        doc.font("Helvetica-Bold").fontSize(9.5);
-        rightCell(money(Number(item.price) * item.quantity), COL_AMT_R, y, 92);
-        y += line;
+      if (data.orders.length > 1) {
+        doc.font("Helvetica-Bold").fontSize(8).fillColor(MUTED);
+        doc.text(
+          `DINING ROUND ${orderIndex + 1} • ${order.status.replace(/_/g, " ").toUpperCase()}`,
+          LEFT + 8,
+          y
+        );
+        y += 12;
       }
 
-      const subtotal = order.items.reduce(
-        (sum, it) => sum + Number(it.price) * it.quantity,
-        0
-      );
-      doc.font("Helvetica-Bold").fontSize(8.5).fillColor(MUTED);
-      rightCell("Round subtotal", COL_RATE_R, y + 1, 118);
-      doc.font("Helvetica-Bold").fontSize(9.5).fillColor(INK);
-      rightCell(money(subtotal), COL_AMT_R, y + 1, 92);
-      y += 13;
-      doc
-        .moveTo(LEFT, y)
-        .lineTo(RIGHT, y)
-        .lineWidth(0.5)
-        .strokeColor(RULE)
-        .stroke();
-      y += 10;
+      for (const item of order.items) {
+        const rowH = 16;
+        const lineTotal = Number(item.price) * item.quantity;
+
+        doc.font("Helvetica").fontSize(9).fillColor(MUTED);
+        doc.text(String(globalItemNum++), LEFT + 8, y, { width: COL_NUM_W });
+
+        doc.font("Helvetica-Bold").fontSize(9.5).fillColor(INK);
+        doc.text(item.name, LEFT + 8 + COL_NUM_W, y, {
+          width: NAME_MAX - (LEFT + 8 + COL_NUM_W),
+          height: rowH,
+          ellipsis: true,
+        });
+
+        doc.font("Helvetica").fontSize(9.5).fillColor(INK);
+        rightCell(String(item.quantity), COL_QTY_R, y, 40);
+        rightCell(money(item.price), COL_RATE_R, y, 60);
+
+        doc.font("Helvetica-Bold").fontSize(9.5).fillColor(DARK);
+        rightCell(money(lineTotal), COL_AMT_R, y, 80);
+
+        y += rowH;
+      }
+
+      if (data.orders.length > 1) {
+        const roundSum = order.items.reduce(
+          (sum, it) => sum + Number(it.price) * it.quantity,
+          0
+        );
+        doc.font("Helvetica").fontSize(8).fillColor(MUTED);
+        rightCell("Round Subtotal:", COL_RATE_R, y + 1, 100);
+        doc.font("Helvetica-Bold").fontSize(8.5).fillColor(INK);
+        rightCell(money(roundSum), COL_AMT_R, y + 1, 80);
+        y += 12;
+      }
+
+      doc.moveTo(LEFT, y).lineTo(RIGHT, y).lineWidth(0.5).strokeColor(RULE).stroke();
+      y += 8;
     }
 
-    // Grand total
-    y += 10;
-    doc.roundedRect(RIGHT - 260, y, 260, 40, 6).fill(ACCENT);
-    doc.font("Helvetica").fontSize(12).fillColor("#ffffff");
-    doc.text("GRAND TOTAL", RIGHT - 244, y + 13);
-    doc.font("Helvetica-Bold").fontSize(16).fillColor("#ffffff");
-    rightCell(money(data.billTotal), RIGHT - 20, y + 11, 150);
+    // Bill Summary & Tax Calculation Box
+    y += 6;
+    const sumBoxW = 240;
+    const sumBoxX = RIGHT - sumBoxW;
 
-    // Footer (kept inside the page's bottom margin so no auto page break)
+    // Subtotal Row
+    doc.font("Helvetica-Bold").fontSize(9).fillColor(MUTED);
+    doc.text("Item Subtotal", sumBoxX, y);
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(INK);
+    rightCell(money(data.subtotal), COL_AMT_R, y, 90);
+    y += 16;
+
+    // CGST & SGST Rows (Standard 2.5% + 2.5% = 5% Restaurant GST in India)
+    const halfGstRate = (data.taxRate || 5) / 2;
+    const halfGstAmt = data.taxAmount ? data.taxAmount / 2 : (data.subtotal * (halfGstRate / 100));
+
+    doc.font("Helvetica").fontSize(8.5).fillColor(MUTED);
+    doc.text(`CGST (${halfGstRate.toFixed(1)}%)`, sumBoxX, y);
+    doc.font("Helvetica").fontSize(8.5).fillColor(INK);
+    rightCell(money(halfGstAmt), COL_AMT_R, y, 90);
+    y += 14;
+
+    doc.font("Helvetica").fontSize(8.5).fillColor(MUTED);
+    doc.text(`SGST (${halfGstRate.toFixed(1)}%)`, sumBoxX, y);
+    doc.font("Helvetica").fontSize(8.5).fillColor(INK);
+    rightCell(money(halfGstAmt), COL_AMT_R, y, 90);
+    y += 14;
+
+    // Total GST Summary Row
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(MUTED);
+    doc.text(`Total GST (${data.taxRate}%)`, sumBoxX, y);
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(INK);
+    rightCell(money(data.taxAmount), COL_AMT_R, y, 90);
+    y += 12;
+
+    doc.moveTo(sumBoxX, y).lineTo(RIGHT, y).lineWidth(0.5).strokeColor(RULE).stroke();
+    y += 6;
+
+    // Grand Total Pill
+    doc.roundedRect(sumBoxX, y, sumBoxW, 36, 6).fill(ACCENT);
+    doc.font("Helvetica-Bold").fontSize(10).fillColor("#ffffff");
+    doc.text("GRAND TOTAL", sumBoxX + 12, y + 12);
+    doc.font("Helvetica-Bold").fontSize(14).fillColor("#ffffff");
+    rightCell(money(data.billTotal), RIGHT - 12, y + 10, 130);
+
+    // Footer at page bottom
     const bottomEdge = doc.page.height - doc.page.margins.bottom;
-    const fy = bottomEdge - 26;
-    doc.font("Helvetica-Bold").fontSize(10).fillColor(INK);
-    doc.text("Thank you for dining with us!", LEFT, fy, {
+    const fy = bottomEdge - 28;
+
+    doc.moveTo(LEFT, fy - 6).lineTo(RIGHT, fy - 6).lineWidth(0.5).strokeColor(RULE).stroke();
+
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(DARK);
+    doc.text("Thank you for dining with us! We look forward to serving you again.", LEFT, fy, {
       width: RIGHT - LEFT,
       align: "center",
     });
-    doc.font("Helvetica").fontSize(8.5).fillColor(MUTED);
+
+    doc.font("Helvetica").fontSize(7.5).fillColor(MUTED);
     doc.text(
-      `${data.restaurantName} · Invoice ${data.invoiceNumber}`,
+      `This is a computer-generated tax invoice issued by ${data.restaurantName} • Powered by NovaDeck`,
       LEFT,
-      fy + 12,
+      fy + 13,
       { width: RIGHT - LEFT, align: "center" }
     );
 
     doc.end();
-  });
+  });

@@ -4,9 +4,26 @@ import prisma from "../utils/prisma";
 import { AuthRequest } from "../middleware/auth";
 import { buildInvoicePdf } from "../utils/invoice-pdf";
 import { buildFallbackInvoicePdf } from "../utils/invoice-pdf-fallback";
+import { computeBillBreakdown } from "../utils/billing";
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 const ORDER_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY", "SERVED"];
+
+// ─── STALE SESSION CLEANUP ───────────────────────────────────────────
+
+export const expireStaleSessions = async (restaurantId?: string) => {
+  const sixHoursAgo = new Date(Date.now() - SIX_HOURS);
+  if (typeof prisma?.tableSession?.updateMany === "function") {
+    await prisma.tableSession.updateMany({
+      where: {
+        status: "OPEN",
+        startedAt: { lt: sixHoursAgo },
+        ...(restaurantId ? { restaurantId } : {}),
+      },
+      data: { status: "CLOSED", closedAt: sixHoursAgo },
+    });
+  }
+};
 
 const SESSION_INCLUDE = {
   orders: {
@@ -28,13 +45,20 @@ const INVOICE_INCLUDE = {
 type InvoiceSession = SessionWithOrders & { restaurant?: { name: string } | null };
 
 const computeBillTotal = (session: SessionWithOrders) => {
-  const total = session.orders.reduce((sum, order) => {
-    return sum + order.items.reduce((s, item) => s + Number(item.price) * item.quantity, 0);
-  }, 0);
-  return total.toFixed(2);
+  const breakdown = computeBillBreakdown(session.orders);
+  return breakdown.total.toFixed(2);
 };
 
-const serializeSession = (session: SessionWithOrders) => ({ ...session, billTotal: computeBillTotal(session) });
+const serializeSession = (session: SessionWithOrders) => {
+  const breakdown = computeBillBreakdown(session.orders);
+  return {
+    ...session,
+    subtotal: breakdown.subtotal.toFixed(2),
+    taxRate: breakdown.taxRate,
+    taxAmount: breakdown.taxAmount.toFixed(2),
+    billTotal: breakdown.total.toFixed(2),
+  };
+};
 
 // ─── PUBLIC (customer) ───────────────────────────────────────────────
 
@@ -49,11 +73,13 @@ export const getTableAvailability = async (req: Request, res: Response) => {
       return res.status(404).json({ error: "Restaurant not found" });
     }
 
+    // Expire abandoned sessions before reporting availability
+    await expireStaleSessions(restaurant.id);
+
     const occupied = await prisma.tableSession.findMany({
       where: {
         restaurantId: restaurant.id,
         status: "OPEN",
-        startedAt: { gte: new Date(Date.now() - SIX_HOURS) },
       },
       select: { tableNumber: true },
     });
@@ -206,9 +232,16 @@ export const createOrder = async (req: Request, res: Response) => {
       include: SESSION_INCLUDE,
     });
 
+    const billBreakdown = updatedSession
+      ? computeBillBreakdown(updatedSession.orders)
+      : { subtotal: 0, taxRate: 5, taxAmount: 0, total: 0 };
+
     return res.status(201).json({
       order,
-      billTotal: updatedSession ? computeBillTotal(updatedSession) : "0.00",
+      billTotal: billBreakdown.total.toFixed(2),
+      subtotal: billBreakdown.subtotal.toFixed(2),
+      taxAmount: billBreakdown.taxAmount.toFixed(2),
+      taxRate: billBreakdown.taxRate,
     });
   } catch (error) {
     console.error("Error creating order:", error);
@@ -239,7 +272,15 @@ export const renderInvoicePdf = async (session: InvoiceSession) => {
         quantity: item.quantity,
       })),
     })),
-    billTotal: computeBillTotal(session),
+    ...(() => {
+      const bd = computeBillBreakdown(session.orders);
+      return {
+        subtotal: bd.subtotal,
+        taxRate: bd.taxRate,
+        taxAmount: bd.taxAmount,
+        billTotal: bd.total.toFixed(2),
+      };
+    })(),
   };
 
   try {
@@ -311,6 +352,9 @@ export const listTables = async (req: AuthRequest, res: Response) => {
     const restaurantId = req.user!.restaurantId!;
     const includeAll = req.query.all === "true" || req.query.history === "true";
 
+    // Expire ghost sessions before listing
+    await expireStaleSessions(restaurantId);
+
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
@@ -356,7 +400,15 @@ export const listTables = async (req: AuthRequest, res: Response) => {
             quantity: it.quantity,
           })),
         })),
-        billTotal: computeBillTotal(session),
+        ...(() => {
+          const bd = computeBillBreakdown(session.orders);
+          return {
+            subtotal: bd.subtotal.toFixed(2),
+            taxRate: bd.taxRate,
+            taxAmount: bd.taxAmount.toFixed(2),
+            billTotal: bd.total.toFixed(2),
+          };
+        })(),
         paymentReceived: session.paymentReceived,
         paymentReceivedAt: session.paymentReceivedAt,
         latestActivity,
@@ -411,6 +463,14 @@ export const updateOrder = async (req: AuthRequest, res: Response) => {
     if (status !== undefined) {
       if (!ORDER_STATUSES.includes(status)) {
         return res.status(400).json({ error: "Invalid order status" });
+      }
+      // Enforce forward-only status progression
+      const currentIdx = ORDER_STATUSES.indexOf(order.status);
+      const newIdx = ORDER_STATUSES.indexOf(status as OrderStatus);
+      if (newIdx < currentIdx) {
+        return res.status(400).json({
+          error: `Cannot move order status backwards from ${order.status} to ${status}`,
+        });
       }
       data.status = status;
     }

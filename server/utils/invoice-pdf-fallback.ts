@@ -30,6 +30,9 @@ export interface FallbackInvoiceData {
   paymentMethod: string | null;
   paymentReceived: boolean;
   orders: FallbackInvoiceOrderData[];
+  subtotal: number;
+  taxRate: number;
+  taxAmount: number;
   billTotal: string;
 }
 
@@ -79,18 +82,19 @@ const widthOf = (text: string, font: Font, size: number) => {
 const rgb = (r: number, g: number, b: number) =>
   `${(r / 255).toFixed(3)} ${(g / 255).toFixed(3)} ${(b / 255).toFixed(3)}`;
 
-const ACCENT = rgb(109, 40, 217);
-const INK = rgb(17, 24, 39);
-const MUTED = rgb(107, 114, 128);
-const RULE = rgb(229, 231, 235);
-const BAND = rgb(243, 244, 246);
+const ACCENT = rgb(5, 150, 105);  // Emerald 600
+const DARK = rgb(15, 23, 42);     // Slate 900
+const INK = rgb(30, 41, 59);      // Slate 800
+const MUTED = rgb(100, 116, 139); // Slate 500
+const RULE = rgb(226, 232, 240);  // Slate 200
+const BAND = rgb(248, 250, 252);  // Slate 50
 const WHITE = "1 1 1";
 
 const money = (value: number | string) =>
-  `Rs ${new Intl.NumberFormat("en-IN", {
+  `Rs. ${new Intl.NumberFormat("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(Number(value))}`;
+  }).format(Number(value || 0))}`;
 
 const esc = (s: string) => {
   let out = "";
@@ -172,110 +176,164 @@ export const buildFallbackInvoicePdf = (
   };
 
   // Top band
-  rect(0, 0, PAGE_W, 8, ACCENT);
+  rect(0, 0, PAGE_W, 6, ACCENT);
 
-  let y = 62;
-  text(data.restaurantName, "bold", 24, y, LEFT, INK);
-  rightText("INVOICE", "bold", 14, y + 4, RIGHT, ACCENT);
+  let y = 35;
+  text(data.restaurantName, "bold", 22, y, LEFT, DARK);
+  rightText("TAX INVOICE", "bold", 13, y + 2, RIGHT, ACCENT);
+
+  y += 24;
+  text("ORIGINAL FOR RECIPIENT - RESTAURANT BILL", "reg", 9, y, LEFT, MUTED);
   rightText(
-    `Issued ${new Date(data.startedAt).toLocaleString("en-IN", {
+    new Date(data.startedAt).toLocaleString("en-IN", {
       day: "2-digit",
       month: "short",
       year: "numeric",
       hour: "numeric",
       minute: "2-digit",
-    })}`,
+      hour12: true,
+    }),
     "reg",
     9,
-    y + 26,
+    y,
     RIGHT,
     MUTED
   );
-  y += 50;
+  y += 18;
   line(y, RIGHT - LEFT);
-  y += 22;
-  const metaStart = y;
+  y += 14;
 
-  const drawLeftRow = (yRow: number, label: string, value: string) => {
-    text(label, "bold", 9, yRow, LEFT, MUTED);
-    textCell(value, "reg", 11, yRow, LEFT + 78, META_LABEL_R - (LEFT + 78), INK);
-  };
-  drawLeftRow(y, "Billed to", data.customerName || "Walk-in guest");
-  y += 22;
-  drawLeftRow(
-    y,
-    "Contact",
-    data.customerWhatsApp ? `+${data.customerWhatsApp.replace(/\D/g, "")}` : "—"
-  );
+  const metaBoxY = y;
+  rect(LEFT, metaBoxY, RIGHT - LEFT, 68, BAND);
 
-  const rightMeta: Array<[string, string]> = [
-    ["Invoice No", data.invoiceNumber],
-    ["Table", String(data.tableNumber)],
-    [
-      "Status",
-      data.paymentReceived
-        ? `PAID${data.paymentMethod ? ` - ${data.paymentMethod}` : ""}`
-        : "UNPAID",
-    ],
-  ];
-  let ry = metaStart;
-  for (const [label, value] of rightMeta) {
-    rightText(label, "bold", 9, ry, META_LABEL_R, MUTED);
-    rightText(value, "reg", 11, ry, RIGHT, INK);
-    ry += 22;
+  const mPad = 10;
+  const mRowH = 16;
+  let mLeftY = metaBoxY + mPad;
+
+  // Left Column
+  text("Customer:", "bold", 8.5, mLeftY, LEFT + mPad, MUTED);
+  textCell(data.customerName || "Walk-in Guest", "bold", 9.5, mLeftY, LEFT + mPad + 60, 170, DARK);
+
+  mLeftY += mRowH;
+  text("Contact:", "bold", 8.5, mLeftY, LEFT + mPad, MUTED);
+  textCell(data.customerWhatsApp ? `+${data.customerWhatsApp.replace(/\D/g, "")}` : "Not Provided", "reg", 9.5, mLeftY, LEFT + mPad + 60, 170, INK);
+
+  mLeftY += mRowH;
+  text("Table:", "bold", 8.5, mLeftY, LEFT + mPad, MUTED);
+  textCell(`Table ${data.tableNumber}`, "bold", 9.5, mLeftY, LEFT + mPad + 60, 170, ACCENT);
+
+  // Right Column
+  let mRightY = metaBoxY + mPad;
+  const rLabelX = RIGHT - 220;
+  const rValX = RIGHT - mPad;
+
+  rightText("Invoice No:", "bold", 8.5, mRightY, rLabelX, MUTED);
+  rightText(data.invoiceNumber, "bold", 9.5, mRightY, rValX, DARK);
+
+  mRightY += mRowH;
+  rightText("Payment Mode:", "bold", 8.5, mRightY, rLabelX, MUTED);
+  rightText(data.paymentMethod ? data.paymentMethod.toUpperCase() : "Counter Settlement", "reg", 9.5, mRightY, rValX, INK);
+
+  mRightY += mRowH;
+  rightText("Payment Status:", "bold", 8.5, mRightY, rLabelX, MUTED);
+  if (data.paymentReceived) {
+    rightText("PAID (SETTLED)", "bold", 9.5, mRightY, rValX, ACCENT);
+  } else {
+    rightText("PENDING", "bold", 9.5, mRightY, rValX, rgb(220, 38, 38));
   }
 
-  y = Math.max(y + 14, ry + 6);
+  y = metaBoxY + 80;
 
-  // Items header band
-  rect(LEFT, y, RIGHT - LEFT, 20, BAND);
-  text("ITEM", "bold", 9, y + 6, LEFT + 8, MUTED);
-  rightText("QTY", "bold", 9, y + 6, COL_QTY_R, MUTED);
-  rightText("RATE", "bold", 9, y + 6, COL_RATE_R, MUTED);
-  rightText("AMOUNT", "bold", 9, y + 6, COL_AMT_R, MUTED);
-  y += 24;
+  // Items Header Band
+  rect(LEFT, y, RIGHT - LEFT, 22, DARK);
+  text("#", "bold", 8.5, y + 6, LEFT + 8, WHITE);
+  text("ITEM DESCRIPTION", "bold", 8.5, y + 6, LEFT + 32, WHITE);
+  rightText("QTY", "bold", 8.5, y + 6, RIGHT - 145, WHITE);
+  rightText("RATE", "bold", 8.5, y + 6, RIGHT - 85, WHITE);
+  rightText("TOTAL", "bold", 8.5, y + 6, RIGHT - 8, WHITE);
+  y += 26;
 
   if (data.orders.length === 0) {
-    text("No items in this invoice.", "reg", 11, y, LEFT, MUTED);
-    y += 22;
+    text("No items in this invoice.", "reg", 10, y, LEFT + 8, MUTED);
+    y += 24;
   }
 
-  for (const [i, order] of data.orders.entries()) {
-    text(`ROUND ${i + 1} - ${order.status.replace(/_/g, " ").toUpperCase()}`, "bold", 8.5, y, LEFT, MUTED);
-    y += 13;
+  let globalItemNum = 1;
 
-    for (const item of order.items) {
-      const run = 14;
-      textCell(item.name, "reg", 9.5, y, LEFT, NAME_MAX - LEFT, INK);
-      rightText(String(item.quantity), "reg", 9.5, y, COL_QTY_R, INK);
-      rightText(money(item.price), "reg", 9.5, y, COL_RATE_R, INK);
-      rightText(money(Number(item.price) * item.quantity), "bold", 9.5, y, COL_AMT_R, INK);
-      y += run;
+  for (const [orderIndex, order] of data.orders.entries()) {
+    if (data.orders.length > 1) {
+      text(`DINING ROUND ${orderIndex + 1} - ${order.status.replace(/_/g, " ").toUpperCase()}`, "bold", 8, y, LEFT + 8, MUTED);
+      y += 12;
     }
 
-    const subtotal = order.items.reduce(
-      (sum, it) => sum + Number(it.price) * it.quantity,
-      0
-    );
-    rightText("Round subtotal", "bold", 8.5, y + 1, COL_RATE_R, MUTED);
-    rightText(money(subtotal), "bold", 9.5, y + 1, COL_AMT_R, INK);
-    y += 13;
+    for (const item of order.items) {
+      const rowH = 16;
+      const lineTotal = Number(item.price) * item.quantity;
+
+      text(String(globalItemNum++), "reg", 9, y, LEFT + 8, MUTED);
+      textCell(item.name, "bold", 9.5, y, LEFT + 32, NAME_MAX - (LEFT + 32), INK);
+      rightText(String(item.quantity), "reg", 9.5, y, RIGHT - 145, INK);
+      rightText(money(item.price), "reg", 9.5, y, RIGHT - 85, INK);
+      rightText(money(lineTotal), "bold", 9.5, y, RIGHT - 8, DARK);
+      y += rowH;
+    }
+
+    if (data.orders.length > 1) {
+      const roundSum = order.items.reduce(
+        (sum, it) => sum + Number(it.price) * it.quantity,
+        0
+      );
+      rightText("Round Subtotal:", "reg", 8, y + 1, RIGHT - 85, MUTED);
+      rightText(money(roundSum), "bold", 8.5, y + 1, RIGHT - 8, INK);
+      y += 12;
+    }
+
     line(y, RIGHT - LEFT);
-    y += 10;
+    y += 8;
   }
 
-  // Grand total
-  y += 10;
-  rect(RIGHT - 260, y, 260, 40, ACCENT);
-  text("GRAND TOTAL", "reg", 12, y + 13, RIGHT - 244, WHITE);
-  rightText(money(data.billTotal), "bold", 16, y + 11, RIGHT - 20, WHITE);
+  // Summary & Tax Breakdown Box
+  y += 6;
+  const sumBoxW = 240;
+  const sumBoxX = RIGHT - sumBoxW;
+
+  text("Item Subtotal", "bold", 9, y, sumBoxX, MUTED);
+  rightText(money(data.subtotal), "bold", 9.5, y, RIGHT - 8, INK);
+  y += 16;
+
+  const halfGstRate = (data.taxRate || 5) / 2;
+  const halfGstAmt = data.taxAmount ? data.taxAmount / 2 : (data.subtotal * (halfGstRate / 100));
+
+  text(`CGST (${halfGstRate.toFixed(1)}%)`, "reg", 8.5, y, sumBoxX, MUTED);
+  rightText(money(halfGstAmt), "reg", 8.5, y, RIGHT - 8, INK);
+  y += 14;
+
+  text(`SGST (${halfGstRate.toFixed(1)}%)`, "reg", 8.5, y, sumBoxX, MUTED);
+  rightText(money(halfGstAmt), "reg", 8.5, y, RIGHT - 8, INK);
+  y += 14;
+
+  text(`Total GST (${data.taxRate}%)`, "bold", 8.5, y, sumBoxX, MUTED);
+  rightText(money(data.taxAmount), "bold", 8.5, y, RIGHT - 8, INK);
+  y += 12;
+
+  line(y, sumBoxW);
+  y += 6;
+
+  // Grand Total Pill
+  rect(sumBoxX, y, sumBoxW, 36, ACCENT);
+  text("GRAND TOTAL", "bold", 10, y + 12, sumBoxX + 12, WHITE);
+  rightText(money(data.billTotal), "bold", 14, y + 10, RIGHT - 12, WHITE);
 
   const bottomEdge = PAGE_H - M;
-  const fy = bottomEdge - 26;
-  const thanks = "Thank you for dining with us!";
-  text(thanks, "bold", 10, fy, (PAGE_W - widthOf(thanks, "bold", 10)) / 2, INK);
-  const sub = `${data.restaurantName} - Invoice ${data.invoiceNumber}`;
-  text(sub, "reg", 8.5, fy + 12, (PAGE_W - widthOf(sub, "reg", 8.5)) / 2, MUTED);
+  const fy = bottomEdge - 28;
+
+  line(fy - 6, RIGHT - LEFT);
+
+  const thanks = "Thank you for dining with us! We look forward to serving you again.";
+  text(thanks, "bold", 9.5, fy, (PAGE_W - widthOf(thanks, "bold", 9.5)) / 2, DARK);
+
+  const sub = `This is a computer-generated tax invoice issued by ${data.restaurantName} - Powered by NovaDeck`;
+  text(sub, "reg", 7.5, fy + 13, (PAGE_W - widthOf(sub, "reg", 7.5)) / 2, MUTED);
 
   const content = ops.join("\n");
 

@@ -68,6 +68,13 @@ export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) 
 
   const { session, error } = useSession(slug, sessionId);
 
+  // Automatically transition to payment complete / review screen when payment is received by staff
+  useEffect(() => {
+    if (session && (session.status === "CLOSED" || session.paymentReceived)) {
+      router.replace(`/${slug}/order/complete`);
+    }
+  }, [session, slug, router]);
+
   if (hydrated && !sessionId) return null;
 
   const allOrders = session?.orders ?? [];

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Armchair,
@@ -11,7 +11,6 @@ import {
   Flame,
   History,
   Loader2,
-  PackageCheck,
   RefreshCw,
   Search,
   ShoppingBag,
@@ -92,6 +91,17 @@ export default function OrdersPanel() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [error, setError] = useState<string | null>(null);
 
+  // Live copy of tables for the auto-advance timer so it always checks the
+  // latest status instead of a stale closure.
+  const tablesRef = useRef<TableSummary[] | null>(null);
+  tablesRef.current = tables;
+  const confirmTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  useEffect(() => {
+    const timers = confirmTimersRef.current;
+    return () => Object.values(timers).forEach(clearTimeout);
+  }, []);
+
   const fetchOrders = useCallback(async () => {
     try {
       const data = await api<{ tables: TableSummary[] }>("/api/client/tables?all=true");
@@ -154,8 +164,8 @@ export default function OrdersPanel() {
 
       // 1. Tab filter
       if (activeTab === "LIVE") {
-        // Active orders that are either in OPEN session or status != SERVED
-        if (order.status === "SERVED" && order.sessionStatus === "CLOSED") return false;
+        // Live orders only belong to currently open table sessions
+        if (order.sessionStatus !== "OPEN") return false;
       } else if (activeTab === "TODAY") {
         if (orderDate < startOfToday) return false;
       }
@@ -191,6 +201,22 @@ export default function OrdersPanel() {
         body: JSON.stringify({ status: nextStatus }),
       });
       await fetchOrders();
+
+      // Auto-advance CONFIRMED → PREPARING after 5 seconds so the kitchen
+      // ticket flows into the cooking stage without an extra click. Skips if
+      // the order was already moved past CONFIRMED by then.
+      if (nextStatus === "CONFIRMED") {
+        const timer = setTimeout(() => {
+          void (async () => {
+            const session = tablesRef.current?.find((s) => s.id === sessionId);
+            const order = session?.orders?.find((o) => o.id === orderId);
+            if (order?.status === "CONFIRMED") {
+              await handleUpdateStatus(sessionId, orderId, "PREPARING");
+            }
+          })();
+        }, 5000);
+        confirmTimersRef.current[orderId] = timer;
+      }
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to update order status");
     } finally {
@@ -206,16 +232,12 @@ export default function OrdersPanel() {
         return "PREPARING";
       case "PREPARING":
         return "READY";
-      case "READY":
-        return "SERVED";
       default:
         return null;
     }
   };
 
-  const liveOrdersCount = allFlatOrders.filter(
-    (o) => o.status !== "SERVED" || o.sessionStatus === "OPEN"
-  ).length;
+  const liveOrdersCount = allFlatOrders.filter((o) => o.sessionStatus === "OPEN").length;
 
   return (
     <div className="space-y-6">
@@ -334,7 +356,6 @@ export default function OrdersPanel() {
             <option value="CONFIRMED">Confirmed</option>
             <option value="PREPARING">Preparing</option>
             <option value="READY">Ready</option>
-            <option value="SERVED">Served</option>
           </select>
         </div>
       </div>
@@ -455,17 +476,13 @@ export default function OrdersPanel() {
                           ? "bg-indigo-600 hover:bg-indigo-700 text-white"
                           : nextStatus === "PREPARING"
                           ? "bg-amber-600 hover:bg-amber-700 text-white"
-                          : nextStatus === "READY"
-                          ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                          : "bg-emerald-700 hover:bg-emerald-800 text-white"
+                          : "bg-emerald-600 hover:bg-emerald-700 text-white"
                       )}
                     >
                       {isUpdating ? (
                         <Loader2 size={13} className="animate-spin" />
                       ) : nextStatus === "READY" ? (
                         <ChefHat size={13} />
-                      ) : nextStatus === "SERVED" ? (
-                        <PackageCheck size={13} />
                       ) : (
                         <Sparkles size={13} />
                       )}

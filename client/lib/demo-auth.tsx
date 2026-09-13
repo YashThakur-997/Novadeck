@@ -6,7 +6,13 @@ import {
   type AuthContextValue,
   type AuthUser,
 } from "@/lib/auth-context";
-import type { OrderStatus, TableSession, TableSummary } from "@/lib/order-api";
+import {
+  ORDER_STATUS_FLOW,
+  type Order,
+  type OrderStatus,
+  type TableSession,
+  type TableSummary,
+} from "@/lib/order-api";
 
 interface DemoItem {
   id: string;
@@ -283,7 +289,7 @@ let demoSessions: TableSession[] = [
       {
         id: "order-2001",
         sessionId: "session-table-2",
-        status: "SERVED",
+        status: "READY",
         note: null,
         createdAt: new Date(Date.now() - 20 * 60000).toISOString(),
         updatedAt: new Date(Date.now() - 5 * 60000).toISOString(),
@@ -318,7 +324,7 @@ let demoSessions: TableSession[] = [
       {
         id: "order-4001",
         sessionId: "session-table-4",
-        status: "SERVED",
+        status: "READY",
         note: null,
         createdAt: new Date(Date.now() - 50 * 60000).toISOString(),
         updatedAt: new Date(Date.now() - 30 * 60000).toISOString(),
@@ -422,7 +428,7 @@ let demoSessions: TableSession[] = [
       {
         id: "order-9001",
         sessionId: "session-table-9",
-        status: "SERVED",
+        status: "READY",
         note: null,
         createdAt: new Date(Date.now() - 28 * 60000).toISOString(),
         updatedAt: new Date(Date.now() - 10 * 60000).toISOString(),
@@ -466,6 +472,17 @@ export function DemoAuthProvider({ children }: { children: ReactNode }) {
       // GET Categories
       if (path === "/api/client/categories" && method === "GET") {
         return clone(categoriesRef) as never;
+      }
+
+      // GET Menu Items (flattened across categories)
+      if (path === "/api/client/items" && method === "GET") {
+        const items = categoriesRef.flatMap((cat) =>
+          cat.items.map((item) => ({
+            ...item,
+            category: { id: cat.id, name: cat.name },
+          }))
+        );
+        return items as never;
       }
 
       // GET Settings
@@ -645,6 +662,92 @@ export function DemoAuthProvider({ children }: { children: ReactNode }) {
           }
         }
         throw new Error("Item not found");
+      }
+
+      // POST Create Order on behalf of guest: /api/client/orders
+      if (path === "/api/client/orders" && method === "POST") {
+        const body = JSON.parse((options.body as string) || "{}");
+        const tableNum = Number(body.tableNumber);
+        const itemsReq: { menuItemId: string; quantity: number }[] = body.items ?? [];
+        if (!Number.isInteger(tableNum) || tableNum < 1 || tableNum > (settingsRef.tableCount ?? 12)) {
+          throw new Error(`Please choose a valid table between 1 and ${settingsRef.tableCount ?? 12}`);
+        }
+        if (!itemsReq.length) throw new Error("Order must include at least one item");
+
+        const itemMap = new Map<string, DemoItem>();
+        for (const cat of categoriesRef) {
+          for (const item of cat.items) {
+            if (item.isAvailable) itemMap.set(item.id, item);
+          }
+        }
+        const rows = itemsReq
+          .map((r) => ({ item: itemMap.get(r.menuItemId), quantity: Number(r.quantity) }))
+          .filter((r) => r.quantity > 0);
+        if (rows.length === 0 || rows.some((r) => !r.item)) {
+          throw new Error("One or more items are not available");
+        }
+        if (rows.some((r) => !Number.isInteger(r.quantity))) {
+          throw new Error("Each item must have a valid menuItemId and quantity");
+        }
+        let orderStatus: OrderStatus = "RECEIVED";
+        if (body.status !== undefined) {
+          if (!ORDER_STATUS_FLOW.includes(body.status as OrderStatus)) {
+            throw new Error("Invalid order status");
+          }
+          orderStatus = body.status as OrderStatus;
+        }
+
+        let session = demoSessions.find(
+          (s) => s.tableNumber === tableNum && s.status === "OPEN"
+        );
+        if (!session) {
+          session = {
+            id: `session-${uid()}`,
+            tableNumber: tableNum,
+            status: "OPEN",
+            customerName: body.customerName ?? null,
+            customerWhatsApp: body.customerWhatsApp ?? null,
+            paymentMethod: null,
+            paymentReceived: false,
+            paymentReceivedAt: null,
+            note: null,
+            startedAt: new Date().toISOString(),
+            closedAt: null,
+            restaurantId: "demo-restaurant-1",
+            billTotal: "0",
+            orders: [],
+          };
+          demoSessions.unshift(session);
+        }
+
+        const orderId = `order-${uid()}`;
+        const now = new Date().toISOString();
+        const order: Order = {
+          id: orderId,
+          sessionId: session.id,
+          status: orderStatus,
+          note: body.note ?? null,
+          createdAt: now,
+          updatedAt: now,
+          items: rows.map((r) => ({
+            id: `oi-${uid()}`,
+            orderId,
+            menuItemId: r.item!.id,
+            name: r.item!.name,
+            price: r.item!.price,
+            quantity: r.quantity,
+          })),
+        };
+        session.orders.push(order);
+        session.billTotal = String(
+          session.orders.reduce(
+            (acc, o) =>
+              acc + o.items.reduce((s, it) => s + Number(it.price) * it.quantity, 0),
+            0
+          )
+        );
+
+        return { order: clone(order), session: clone(session) } as never;
       }
 
       return {} as never;

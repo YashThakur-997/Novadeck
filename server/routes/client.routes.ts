@@ -20,6 +20,7 @@ import {
   updateSession,
   closeSession,
   manualOpenSession,
+  createClientOrder,
   transferSession,
   releaseTable,
   getClientInvoicePdf,
@@ -56,6 +57,7 @@ router.delete("/items/:id", deleteMenuItem);
 // Live tables / orders
 router.get("/tables", listTables);
 router.post("/tables/manual-open", manualOpenSession);
+router.post("/orders", createClientOrder);
 router.get("/tables/:sessionId", getTableSession);
 router.get("/tables/:sessionId/invoice.pdf", getClientInvoicePdf);
 router.patch("/tables/:sessionId/orders/:orderId", updateOrder);

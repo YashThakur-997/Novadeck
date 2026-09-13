@@ -19,6 +19,7 @@ import { useAuth } from "@/lib/auth-context";
 import type { TableSummary } from "@/lib/order-api";
 import { formatPrice } from "@/lib/order-api";
 import TableSession from "./table-session";
+import ManagerOrderBuilder from "./manager-order-builder";
 import { cn } from "@/lib/utils";
 
 interface RestaurantSettings {
@@ -41,6 +42,7 @@ export default function LiveTables() {
   const [transferringSession, setTransferringSession] = useState<{ id: string; tableNumber: number } | null>(null);
   const [targetTableNum, setTargetTableNum] = useState<number | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [orderBuilderTable, setOrderBuilderTable] = useState<number | null>(null);
   const [filter, setFilter] = useState<"ALL" | "AVAILABLE" | "OCCUPIED" | "ORDER_IN_PROGRESS">("ALL");
 
   const refresh = useCallback(async () => {
@@ -345,27 +347,40 @@ export default function LiveTables() {
                         </div>
                       </div>
 
-                      {/* Quick manual actions for active session */}
-                      {session && (
-                        <div className="mt-2 flex items-center gap-1.5 opacity-90 group-hover:opacity-100">
-                          <button
-                            type="button"
-                            onClick={(e) => handleOpenTransferModal(e, session)}
-                            className="rounded-lg bg-white/80 dark:bg-slate-900/80 border border-border px-2 py-0.5 text-[10px] font-bold text-foreground hover:bg-muted shadow-xs transition-colors"
-                            title="Move session to another table"
-                          >
-                            Transfer
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => handleQuickRelease(e, session)}
-                            className="rounded-lg bg-white/80 dark:bg-slate-900/80 border border-border px-2 py-0.5 text-[10px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 shadow-xs transition-colors"
-                            title="Clear table session immediately"
-                          >
-                            Clear Table
-                          </button>
-                        </div>
-                      )}
+                      {/* Quick actions: place order on behalf of guest + session controls */}
+                      <div className="mt-2 flex items-center gap-1.5 opacity-90 group-hover:opacity-100">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOrderBuilderTable(tableNum);
+                          }}
+                          className="rounded-lg bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+                          title="Place an order on behalf of a guest"
+                        >
+                          + Order
+                        </button>
+                        {session && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={(e) => handleOpenTransferModal(e, session)}
+                              className="rounded-lg bg-white/80 dark:bg-slate-900/80 border border-border px-2 py-0.5 text-[10px] font-bold text-foreground hover:bg-muted shadow-xs transition-colors"
+                              title="Move session to another table"
+                            >
+                              Transfer
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => handleQuickRelease(e, session)}
+                              className="rounded-lg bg-white/80 dark:bg-slate-900/80 border border-border px-2 py-0.5 text-[10px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 shadow-xs transition-colors"
+                              title="Clear table session immediately"
+                            >
+                              Clear Table
+                            </button>
+                          </>
+                        )}
+                      </div>
 
                       {/* Bottom details / bill total */}
                       <div className="mt-3 pt-2.5 border-t border-black/5 dark:border-white/5 flex items-center justify-between">
@@ -530,6 +545,14 @@ export default function LiveTables() {
               </div>
             </div>
           )}
+
+          {/* Place order on behalf of guest */}
+          <ManagerOrderBuilder
+            open={orderBuilderTable !== null}
+            tableNumber={orderBuilderTable ?? undefined}
+            onClose={() => setOrderBuilderTable(null)}
+            onPlaced={() => void refresh()}
+          />
         </div>
       )}
     </div>

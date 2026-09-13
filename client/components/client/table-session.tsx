@@ -42,6 +42,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import ManagerOrderBuilder from "./manager-order-builder";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLES: Record<OrderStatus, { bg: string; text: string; label: string }> = {
@@ -97,7 +98,20 @@ export default function TableSession({
   // Notes state
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [closeOpen, setCloseOpen] = useState(false);
+  const [builderOpen, setBuilderOpen] = useState(false);
   const seededRef = useRef(false);
+
+  // Live copy of the session for the auto-advance timer so it always checks
+  // the latest status instead of a stale closure.
+  const sessionRef = useRef<TableSession | null>(null);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+  const confirmTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  useEffect(() => {
+    const timers = confirmTimersRef.current;
+    return () => Object.values(timers).forEach(clearTimeout);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -230,6 +244,21 @@ export default function TableSession({
       );
       replaceOrder(data.order);
       setError(null);
+
+      // Auto-advance CONFIRMED → PREPARING after 5 seconds so the kitchen
+      // ticket flows into the cooking stage without an extra click. Skips if
+      // the order was already moved past CONFIRMED by then.
+      if (status === "CONFIRMED") {
+        const timer = setTimeout(() => {
+          void (async () => {
+            const current = sessionRef.current?.orders.find((o) => o.id === orderId);
+            if (current?.status === "CONFIRMED") {
+              await updateOrderStatus(orderId, "PREPARING");
+            }
+          })();
+        }, 5000);
+        confirmTimersRef.current[orderId] = timer;
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update order");
     } finally {
@@ -561,8 +590,8 @@ export default function TableSession({
       RECEIVED: "Confirm Order",
       CONFIRMED: "Mark as Preparing",
       PREPARING: "Mark as Ready",
-      READY: "Mark as Served",
-      SERVED: "Order Completed",
+      READY: "Order Ready",
+      SERVED: "Order Ready",
     };
 
     return (
@@ -701,7 +730,7 @@ export default function TableSession({
             ) : (
               <div className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 p-3.5 text-sm font-bold text-emerald-700 border border-emerald-200">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                This order has been served to table!
+                This order is plated and ready to serve!
               </div>
             )}
           </div>
@@ -972,6 +1001,13 @@ export default function TableSession({
 
         <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
           <Button
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9 px-4 shadow-sm"
+            onClick={() => setBuilderOpen(true)}
+          >
+            <Plus className="h-3.5 w-3.5 mr-1.5" />
+            New Order
+          </Button>
+          <Button
             variant="outline"
             size="sm"
             onClick={() => {
@@ -1040,7 +1076,14 @@ export default function TableSession({
           {session.orders.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
               <UtensilsCrossed className="h-8 w-8 mx-auto text-slate-300 mb-2" />
-              No orders placed in this session yet.
+              <p>No orders placed in this session yet.</p>
+              <Button
+                className="mt-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9 px-4 shadow-sm"
+                onClick={() => setBuilderOpen(true)}
+              >
+                <Plus className="h-3.5 w-3.5 mr-1.5" />
+                Create First Order for this Guest
+              </Button>
             </div>
           ) : (
             <div className="space-y-3">
@@ -1446,6 +1489,14 @@ export default function TableSession({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* New Order (manager places order on behalf of guest) */}
+      <ManagerOrderBuilder
+        open={builderOpen}
+        tableNumber={session.tableNumber}
+        onClose={() => setBuilderOpen(false)}
+        onPlaced={() => void load()}
+      />
     </div>
   );
 }

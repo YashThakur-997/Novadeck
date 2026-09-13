@@ -7,7 +7,7 @@ import { buildFallbackInvoicePdf } from "../utils/invoice-pdf-fallback";
 import { computeBillBreakdown } from "../utils/billing";
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
-const ORDER_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY", "SERVED"];
+const ORDER_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY"];
 
 // ─── STALE SESSION CLEANUP ───────────────────────────────────────────
 
@@ -596,6 +596,134 @@ export const releaseSession = async (req: Request, res: Response) => {
 };
 
 // ─── RECEPTION (authenticated CLIENT) ────────────────────────────────
+
+export const createClientOrder = async (req: AuthRequest, res: Response) => {
+  try {
+    const restaurantId = req.user!.restaurantId!;
+    const {
+      tableNumber,
+      items,
+      note,
+      status,
+      customerName,
+      customerWhatsApp,
+    } = req.body;
+
+    const restaurant = await prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+    });
+    if (!restaurant) {
+      return res.status(404).json({ error: "Restaurant not found" });
+    }
+
+    const tableNum = Number(tableNumber);
+    const tableCount = restaurant.tableCount ?? 20;
+    if (!Number.isInteger(tableNum) || tableNum < 1 || tableNum > tableCount) {
+      return res.status(400).json({
+        error: `Please choose a valid table between 1 and ${tableCount}`,
+      });
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: "Order must include at least one item" });
+    }
+
+    const qtyMap = new Map<string, number>();
+    for (const item of items) {
+      const id = item?.menuItemId;
+      const quantity = Number(item?.quantity);
+      if (typeof id !== "string" || !Number.isInteger(quantity) || quantity < 1) {
+        return res.status(400).json({
+          error: "Each item must have a valid menuItemId and quantity",
+        });
+      }
+      qtyMap.set(id, (qtyMap.get(id) ?? 0) + quantity);
+    }
+
+    let orderStatus: OrderStatus = "RECEIVED";
+    if (status !== undefined) {
+      if (!ORDER_STATUSES.includes(status)) {
+        return res.status(400).json({ error: "Invalid order status" });
+      }
+      orderStatus = status as OrderStatus;
+    }
+
+    const menuItems = await prisma.menuItem.findMany({
+      where: {
+        id: { in: [...qtyMap.keys()] },
+        restaurantId,
+        isAvailable: true,
+      },
+    });
+
+    if (menuItems.length !== qtyMap.size) {
+      return res.status(400).json({ error: "One or more items are not available" });
+    }
+
+    // Reuse an open session for the table if one exists, otherwise open a new one.
+    let session = await prisma.tableSession.findFirst({
+      where: {
+        restaurantId,
+        tableNumber: tableNum,
+        status: "OPEN",
+        startedAt: { gte: new Date(Date.now() - SIX_HOURS) },
+      },
+    });
+
+    if (session) {
+      const sessionData: { customerName?: string; customerWhatsApp?: string } = {};
+      if (customerName) sessionData.customerName = customerName;
+      if (customerWhatsApp) sessionData.customerWhatsApp = customerWhatsApp;
+      if (Object.keys(sessionData).length > 0) {
+        session = await prisma.tableSession.update({
+          where: { id: session.id },
+          data: sessionData,
+        });
+      }
+    } else {
+      session = await prisma.tableSession.create({
+        data: {
+          restaurantId,
+          tableNumber: tableNum,
+          customerName: customerName || null,
+          customerWhatsApp: customerWhatsApp || null,
+          status: "OPEN",
+        },
+      });
+    }
+
+    const order = await prisma.order.create({
+      data: {
+        sessionId: session.id,
+        restaurantId,
+        status: orderStatus,
+        note: note ?? undefined,
+        items: {
+          create: menuItems.map((item) => ({
+            menuItemId: item.id,
+            name: item.name,
+            price: item.price,
+            quantity: qtyMap.get(item.id)!,
+          })),
+        },
+      },
+      include: { items: true },
+    });
+
+    const updatedSession = await prisma.tableSession.findFirst({
+      where: { id: session.id },
+      include: SESSION_INCLUDE,
+    });
+
+    return res.status(201).json({
+      order,
+      session: updatedSession ? serializeSession(updatedSession) : null,
+    });
+  } catch (error) {
+    console.error("Error creating order on behalf of guest:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
 
 export const manualOpenSession = async (req: AuthRequest, res: Response) => {
   try {

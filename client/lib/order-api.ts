@@ -15,7 +15,6 @@ export const ORDER_STATUS_FLOW: OrderStatus[] = [
   "CONFIRMED",
   "PREPARING",
   "READY",
-  "SERVED",
 ];
 
 export interface OrderItem {

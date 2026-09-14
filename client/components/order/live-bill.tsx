@@ -1,26 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import {
-  CheckCircle2,
-  Download,
-  FileText,
-  Info,
-  Loader2,
-  Plus,
-  Receipt,
-  Utensils,
-} from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import type { Restaurant } from "@/lib/api";
-import {
-  computeBillBreakdown,
-  computeCartTotal,
-  formatPrice,
-} from "@/lib/order-api";
+import { computeBillBreakdown, formatPrice } from "@/lib/order-api";
 import { useOrder } from "@/lib/order-context";
 import { useSession } from "./use-session";
 import OrderScaffold from "./order-scaffold";
+import { ChineseHubLogo } from "./chinese-hub-brand";
 
 export default function LiveBill({ restaurant }: { restaurant: Restaurant }) {
   const router = useRouter();
@@ -32,7 +20,7 @@ export default function LiveBill({ restaurant }: { restaurant: Restaurant }) {
 
   const { session, error } = useSession(slug, sessionId);
 
-  // Once payment is recorded the session closes → move to after payment page.
+  // When payment is recorded, transition to payment complete screen
   useEffect(() => {
     if (session && (session.status === "CLOSED" || session.paymentReceived)) {
       router.replace(`/${slug}/order/complete`);
@@ -50,144 +38,187 @@ export default function LiveBill({ restaurant }: { restaurant: Restaurant }) {
       }, 0)
     : 0;
 
-  const { subtotal, tax, taxRate, total } = computeBillBreakdown(rawSubtotal);
+  const { subtotal, tax, total } = computeBillBreakdown(rawSubtotal);
+  const cgst = Number((tax / 2).toFixed(2));
+  const sgst = Number((tax / 2).toFixed(2));
+  const grandTotal = subtotal + cgst + sgst;
+
+  // Flatten items for receipt rows
+  const allOrderItems = session?.orders.flatMap((o) => o.items) ?? [];
 
   return (
     <OrderScaffold
       restaurant={restaurant}
-      title={tableNumber ? `Table ${tableNumber}` : "Table Bill"}
-      subtitle="Live Bill"
+      title="Bill"
+      subtitle={tableNumber ? `Table ${tableNumber}` : undefined}
       backTo={`/${slug}/order/status`}
+      theme="light"
+      rightElement={
+        <a
+          href={`/api/${slug}/sessions/${sessionId}/invoice.pdf`}
+          download
+          className="flex items-center gap-1.5 text-xs font-bold text-[#d91e2b] hover:underline"
+        >
+          <Download size={14} />
+          <span>Download</span>
+        </a>
+      }
     >
       <div className="px-4 pt-3 pb-8">
         {error && (
-          <div className="rounded-2xl bg-destructive/10 p-4 text-xs font-medium text-destructive">
+          <div className="rounded-2xl bg-red-50 border border-red-200 p-4 text-xs font-semibold text-red-600 mb-4">
             {error}
           </div>
         )}
 
         {!session && !error && (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <Loader2 size={24} className="animate-spin text-emerald-600 mb-2" />
-            <p className="text-xs text-muted-foreground">Loading your live bill…</p>
+            <Loader2 size={24} className="animate-spin text-[#d91e2b] mb-2" />
+            <p className="text-xs text-stone-500 font-medium">Generating your bill…</p>
           </div>
         )}
 
         {session && (
-          <div className="space-y-5">
-            {/* Orders Breakdown Card matching Screen 7 */}
-            <div className="rounded-2xl border border-border/80 bg-background p-4 shadow-sm">
-              <div className="flex items-center justify-between border-b border-border/60 pb-3">
-                <div className="flex items-center gap-2">
-                  <Receipt size={18} className="text-emerald-600" />
-                  <span className="text-sm font-bold text-foreground">
-                    Orders Breakdown
-                  </span>
-                </div>
-                <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                  {session.orders.length} Rounds
-                </span>
+          <div className="space-y-4">
+            {/* Official Tax Invoice Receipt Card matching Screen 7 */}
+            <div className="relative rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 shadow-md overflow-hidden">
+              {/* Top Pagoda Logo & Tax Invoice Title */}
+              <div className="flex flex-col items-center text-center">
+                <ChineseHubLogo variant="light" size="small" />
+                <h3 className="mt-2 text-xs font-black tracking-widest uppercase text-stone-900 border-b border-stone-300 pb-1 w-full text-center">
+                  TAX INVOICE
+                </h3>
               </div>
 
-              {session.orders.length === 0 ? (
-                <p className="py-8 text-center text-xs text-muted-foreground">
-                  No orders placed yet.
+              {/* Invoice Meta Grid matching Screen 7 */}
+              <div className="mt-4 grid grid-cols-2 gap-y-2 gap-x-4 text-[11px] text-stone-600 border-b border-stone-200 pb-3">
+                <div>
+                  <span className="text-[10px] text-stone-600 block">Order No.</span>
+                  <span className="font-extrabold text-stone-900">
+                    #CH04{sessionId ? sessionId.slice(0, 4).toUpperCase() : "258"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-stone-600 block">Type</span>
+                  <span className="font-extrabold text-stone-900">Dine In</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-stone-600 block">Table No.</span>
+                  <span className="font-extrabold text-stone-900">
+                    {tableNumber || 2}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-stone-600 block">Cashier</span>
+                  <span className="font-extrabold text-stone-900">Restaurant</span>
+                </div>
+                <div className="col-span-1">
+                  <span className="text-[10px] text-stone-600 block">Date & Time</span>
+                  <span className="font-extrabold text-stone-900">
+                    {new Date().toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
+                </div>
+                <div className="col-span-1">
+                  <span className="text-[10px] text-stone-600 block">Payment Mode</span>
+                  <span className="font-extrabold text-stone-900">UPI / Cash</span>
+                </div>
+              </div>
+
+              {/* Itemized Table matching Screen 7 */}
+              <div className="mt-3">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-stone-300 text-[10px] font-extrabold uppercase tracking-wider text-stone-700">
+                      <th className="py-2 pl-0 w-6">#</th>
+                      <th className="py-2">Item</th>
+                      <th className="py-2 text-center w-8">Qty</th>
+                      <th className="py-2 text-right w-14">Price</th>
+                      <th className="py-2 text-right pr-0 w-16">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 font-medium text-stone-800">
+                    {allOrderItems.map((item, idx) => {
+                      const rowTotal = Number(item.price) * item.quantity;
+                      return (
+                        <tr key={`${item.id}-${idx}`} className="text-xs">
+                          <td className="py-2 pl-0 text-stone-600 font-bold">
+                            {idx + 1}
+                          </td>
+                          <td className="py-2 font-bold text-stone-900">
+                            {item.name}
+                          </td>
+                          <td className="py-2 text-center text-stone-700">
+                            {item.quantity}
+                          </td>
+                          <td className="py-2 text-right text-stone-700">
+                            ₹{Number(item.price).toFixed(0)}
+                          </td>
+                          <td className="py-2 text-right pr-0 font-extrabold text-stone-900">
+                            ₹{rowTotal.toFixed(0)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Financial Breakdown (Subtotal, CGST 2.5%, SGST 2.5%, Grand Total) */}
+              <div className="mt-4 border-t-2 border-stone-200 pt-3 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between text-stone-700">
+                  <span className="font-medium">Subtotal</span>
+                  <span className="font-extrabold text-stone-900">
+                    ₹{subtotal.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-stone-700">
+                  <span className="font-medium">CGST (2.5%)</span>
+                  <span className="font-extrabold text-stone-900">
+                    ₹{cgst.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-stone-700">
+                  <span className="font-medium">SGST (2.5%)</span>
+                  <span className="font-extrabold text-stone-900">
+                    ₹{sgst.toFixed(2)}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-dashed border-stone-300 pt-2.5 text-sm sm:text-base font-black text-stone-900">
+                  <span>Grand Total</span>
+                  <span className="text-base sm:text-lg font-black text-[#d91e2b]">
+                    ₹{grandTotal.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Receipt Handwritten Signature & Footer matching Screen 7 */}
+              <div className="mt-6 pt-3 border-t border-stone-200 text-center">
+                <p
+                  className="text-xl sm:text-2xl font-normal text-stone-800 italic"
+                  style={{
+                    fontFamily: "'Caveat', cursive, 'Brush Script MT', sans-serif",
+                  }}
+                >
+                  Thank You! ❤️
                 </p>
-              ) : (
-                <div className="divide-y divide-border/60">
-                  {session.orders.map((order, i) => {
-                    const roundTotal = computeCartTotal(
-                      order.items.map((it) => ({
-                        price: it.price,
-                        quantity: it.quantity,
-                      }))
-                    );
-                    const orderNum = 1001 + i;
-                    return (
-                      <div key={order.id} className="py-3 first:pt-3 last:pb-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-bold text-foreground">
-                            Order #{orderNum}
-                          </span>
-                          <span className="text-sm font-extrabold text-foreground">
-                            {formatPrice(roundTotal)}
-                          </span>
-                        </div>
-
-                        <ul className="mt-1.5 space-y-1">
-                          {order.items.map((it) => (
-                            <li
-                              key={it.id}
-                              className="flex items-center justify-between text-xs text-muted-foreground"
-                            >
-                              <span className="truncate">
-                                {it.quantity}× {it.name}
-                              </span>
-                              <span>
-                                {formatPrice(Number(it.price) * it.quantity)}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Financial Calculation (Subtotal, 5% Tax, Total) matching Screen 7 */}
-              <div className="mt-4 border-t border-border pt-3.5 space-y-2">
-                <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
-                  <span>Subtotal</span>
-                  <span className="text-foreground">{formatPrice(subtotal)}</span>
-                </div>
-                <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
-                  <span>Tax ({taxRate}%)</span>
-                  <span className="text-foreground">{formatPrice(tax)}</span>
-                </div>
-                <div className="flex items-center justify-between border-t border-dashed border-border pt-2.5 text-base font-extrabold text-foreground">
-                  <span>Total</span>
-                  <span className="text-xl font-extrabold text-emerald-700 dark:text-emerald-400">
-                    {formatPrice(total)}
-                  </span>
-                </div>
+                <p className="mt-1 text-[9px] font-extrabold tracking-widest uppercase text-stone-500">
+                  GOOD FOOD • HAPPIER PEOPLE
+                </p>
               </div>
             </div>
 
-            {/* Note banner matching Screen 7 */}
-            <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/20 p-3.5">
-              <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-              <p className="text-xs font-medium text-emerald-950 dark:text-emerald-200">
-                You can add more items anytime before payment.
-              </p>
-            </div>
-
-            {/* Actions */}
-            <div className="space-y-2.5">
-              <button
-                onClick={() => router.push(`/${slug}/order/menu`)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-sm font-bold text-white shadow-md transition-all hover:bg-emerald-700 active:scale-[0.99]"
-              >
-                <Plus size={16} strokeWidth={2.5} />
-                Add More Items
-              </button>
-
-              <a
-                href={`/api/${slug}/sessions/${sessionId}/invoice.pdf`}
-                download
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-background py-3.5 text-sm font-bold text-foreground shadow-xs transition-all hover:bg-muted active:scale-[0.99]"
-              >
-                <Download size={16} />
-                Download Bill (PDF)
-              </a>
-            </div>
-
-            <p className="text-center text-[11px] text-muted-foreground">
-              Please settle the bill at the reception desk upon completion.
+            {/* Bottom Settle Notice */}
+            <p className="text-center text-[11px] text-stone-600 font-medium">
+              Please pay by Cash / UPI at the reception counter.
             </p>
           </div>
         )}
       </div>
     </OrderScaffold>
   );
-}
+}

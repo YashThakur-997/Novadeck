@@ -11,33 +11,36 @@ export default function QtyStepper({
   onChange: (qty: number) => void;
   size?: "sm" | "md";
 }) {
-  const btnClass = `flex items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] ${
-    size === "md" ? "size-9" : "size-7"
-  }`;
+  const isSmall = size === "sm";
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1.5 rounded-full bg-white/10 p-1 border border-white/10">
       <button
         aria-label="Decrease quantity"
-        onClick={() => onChange(qty - 1)}
-        className={btnClass}
-        disabled={qty <= 0}
+        onClick={() => onChange(Math.max(0, qty - 1))}
+        className={`flex items-center justify-center rounded-full bg-white/10 text-stone-200 hover:bg-white/20 active:scale-95 transition-all ${
+          isSmall ? "size-6" : "size-7"
+        }`}
       >
-        <Minus size={size === "md" ? 15 : 13} />
+        <Minus size={isSmall ? 12 : 14} strokeWidth={2.5} />
       </button>
+
       <span
-        className={`min-w-6 text-center font-semibold tabular-nums ${
-          size === "md" ? "text-base" : "text-sm"
+        className={`min-w-4 text-center font-black tabular-nums text-stone-100 ${
+          isSmall ? "text-xs" : "text-sm"
         }`}
       >
         {qty}
       </span>
+
       <button
         aria-label="Increase quantity"
         onClick={() => onChange(qty + 1)}
-        className={btnClass}
+        className={`flex items-center justify-center rounded-full bg-[#d91e2b] text-white shadow-xs hover:bg-[#b91c1c] active:scale-95 transition-all ${
+          isSmall ? "size-6" : "size-7"
+        }`}
       >
-        <Plus size={size === "md" ? 15 : 13} />
+        <Plus size={isSmall ? 12 : 14} strokeWidth={2.5} />
       </button>
     </div>
   );

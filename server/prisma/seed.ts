@@ -41,15 +41,15 @@ async function main() {
   });
   console.log(`Admin created: ${admin.email} / admin123`);
 
-  // ─── RESTAURANT: MenuFlow Demo (Tasty Bites) ─────
+  // ─── RESTAURANT: Chinese Hub 04 (Tasty Bites Demo) ─────
   const tastyBites = await prisma.restaurant.create({
     data: {
-      name: "MenuFlow Diner",
+      name: "Chinese Hub 04",
       slug: "tasty-bites",
       tableCount: 12,
-      imageUrl: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80",
-      themeConfig: { primaryColor: "#16a34a", font: "Inter" },
-      socialLinks: { instagram: "menuflow", googleReviewId: "ChIJ12345" },
+      imageUrl: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=1200&q=80",
+      themeConfig: { primaryColor: "#d91e2b", font: "Inter" },
+      socialLinks: { instagram: "chinesehub04", googleReviewId: "ChIJ12345" },
     },
   });
 
@@ -69,8 +69,8 @@ async function main() {
   const mains = await prisma.category.create({
     data: { name: "Main Course", sortOrder: 1, restaurantId: tastyBites.id },
   });
-  const breads = await prisma.category.create({
-    data: { name: "Breads", sortOrder: 2, restaurantId: tastyBites.id },
+  const riceNoodles = await prisma.category.create({
+    data: { name: "Rice & Noodle", sortOrder: 2, restaurantId: tastyBites.id },
   });
   const beverages = await prisma.category.create({
     data: { name: "Beverages", sortOrder: 3, restaurantId: tastyBites.id },
@@ -84,9 +84,18 @@ async function main() {
     data: [
       {
         name: "Paneer Tikka",
-        description: "Soft cottage cheese marinated with spices and grilled to perfection",
+        description: "Soft cottage cheese marinated with spices and grilled to perfection.",
         price: 240,
         imageUrl: "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=600&q=80",
+        isAvailable: true,
+        categoryId: starters.id,
+        restaurantId: tastyBites.id,
+      },
+      {
+        name: "Chilli Paneer",
+        description: "Crispy cottage cheese cubes tossed in a flavourful Chinese sauce with onions & bell peppers.",
+        price: 240,
+        imageUrl: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=80",
         isAvailable: true,
         categoryId: starters.id,
         restaurantId: tastyBites.id,
@@ -145,25 +154,25 @@ async function main() {
     ],
   });
 
-  // Items for Breads
+  // Items for Rice & Noodles
   await prisma.menuItem.createMany({
     data: [
       {
-        name: "Butter Naan",
-        description: "Traditional tandoori flatbread brushed with rich melted butter",
-        price: 50,
-        imageUrl: "https://images.unsplash.com/photo-1626074353765-517a681e40be?auto=format&fit=crop&w=600&q=80",
+        name: "Veg Hakka Noodles",
+        description: "Classic wok-tossed noodles with shredded vegetables and soya sauce",
+        price: 180,
+        imageUrl: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=600&q=80",
         isAvailable: true,
-        categoryId: breads.id,
+        categoryId: riceNoodles.id,
         restaurantId: tastyBites.id,
       },
       {
-        name: "Garlic Naan",
-        description: "Fluffy leavened flatbread topped with toasted minced garlic and cilantro",
-        price: 70,
-        imageUrl: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=600&q=80",
+        name: "Schezwan Fried Rice",
+        description: "Spicy wok-tossed basmati rice with crunchy vegetables and schezwan chili sauce",
+        price: 200,
+        imageUrl: "https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=600&q=80",
         isAvailable: true,
-        categoryId: breads.id,
+        categoryId: riceNoodles.id,
         restaurantId: tastyBites.id,
       },
     ],

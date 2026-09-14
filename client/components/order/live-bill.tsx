@@ -8,7 +8,7 @@ import { computeBillBreakdown, formatPrice } from "@/lib/order-api";
 import { useOrder } from "@/lib/order-context";
 import { useSession } from "./use-session";
 import OrderScaffold from "./order-scaffold";
-import { ChineseHubLogo } from "./chinese-hub-brand";
+import { BambooBackgroundSvg, ChineseHubLogo } from "./chinese-hub-brand";
 
 export default function LiveBill({ restaurant }: { restaurant: Restaurant }) {
   const router = useRouter();
@@ -26,8 +26,6 @@ export default function LiveBill({ restaurant }: { restaurant: Restaurant }) {
       router.replace(`/${slug}/order/complete`);
     }
   }, [session, slug, router]);
-
-  if (hydrated && !sessionId) return null;
 
   const rawSubtotal = session?.orders
     ? session.orders.reduce((sum, o) => {
@@ -82,6 +80,8 @@ export default function LiveBill({ restaurant }: { restaurant: Restaurant }) {
           <div className="space-y-4">
             {/* Official Tax Invoice Receipt Card matching Screen 7 */}
             <div className="relative rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 shadow-md overflow-hidden">
+              <BambooBackgroundSvg className="absolute -bottom-8 -left-8 w-40 h-48 opacity-10 pointer-events-none" />
+              <BambooBackgroundSvg className="absolute -top-8 -right-8 w-40 h-48 opacity-10 pointer-events-none rotate-180" />
               {/* Top Pagoda Logo & Tax Invoice Title */}
               <div className="flex flex-col items-center text-center">
                 <ChineseHubLogo variant="light" size="small" />

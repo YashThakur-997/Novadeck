@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   HelpCircle,
   Loader2,
-  Utensils,
 } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
@@ -22,8 +21,7 @@ import {
 } from "@/lib/order-api";
 import { useOrder } from "@/lib/order-context";
 import {
-  AsianFeatureBadges,
-  ChineseCalligraphyStamp,
+  BambooBackgroundSvg,
   ChineseHubLogo,
 } from "./chinese-hub-brand";
 
@@ -54,14 +52,18 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
     }
   }, [slug]);
 
+  // Only fetch/poll table availability when the user is actually on the
+  // table-selection step. This prevents noisy warnings on the splash screen
+  // when the backend proxy hasn't warmed up yet.
   useEffect(() => {
+    if (step !== "select_table") return;
     const initial = setTimeout(() => void load(), 0);
     const timer = setInterval(load, 8000);
     return () => {
       clearTimeout(initial);
       clearInterval(timer);
     };
-  }, [load]);
+  }, [load, step]);
 
   const handleTableSelect = async (tableNum: number) => {
     if (busy !== null) return;
@@ -105,79 +107,48 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
   if (step === "splash" && !resuming) {
     return (
       <div
-        className="min-h-dvh w-full flex justify-center bg-[#070709] text-stone-100 selection:bg-red-500/30"
+        className="min-h-dvh w-full flex justify-center bg-black text-stone-100 selection:bg-red-500/30"
         style={{ "--accent": accent } as CSSProperties}
       >
-        <div className="w-full max-w-md min-h-dvh relative flex flex-col justify-between p-5 bg-[#0c0c0e] border-x border-white/5 shadow-2xl overflow-hidden">
-          {/* Subtle Background Glows & Cherry Blossom Overlay */}
-          <div className="absolute -top-12 -left-12 size-64 rounded-full bg-red-600/10 blur-3xl pointer-events-none" />
-          <div className="absolute top-1/3 -right-12 size-64 rounded-full bg-red-500/10 blur-3xl pointer-events-none" />
+        <div className="w-full max-w-md min-h-dvh relative flex flex-col justify-between overflow-hidden">
+          {/* Full-bleed background image */}
+          <Image
+            src="/chinese-hub-bg.jpg"
+            alt="Chinese Hub 04 — Your Flavour Haven"
+            fill
+            priority
+            unoptimized
+            sizes="(max-width: 448px) 100vw, 448px"
+            className="object-cover object-center"
+          />
 
-          {/* Top Pagoda Brand Header */}
-          <header className="relative z-10 pt-3">
-            <ChineseHubLogo variant="dark" size="normal" />
-          </header>
+          {/* Subtle gradient overlay to keep food crisp while adding contrast at bottom */}
+          <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/80 pointer-events-none" />
 
-          {/* Center Visual: Calligraphy + Slogan + Hero Steaming Bowl */}
-          <div className="relative z-10 flex flex-col items-center my-auto py-4">
-            {/* Calligraphy + Slogan layout */}
-            <div className="w-full relative flex items-center justify-between px-2 mb-3">
-              {/* Vertical Calligraphy on left */}
-              <ChineseCalligraphyStamp className="shrink-0 -mt-4" />
+          {/* Spacer */}
+          <div className="flex-1" />
 
-              {/* Cursive Slogan */}
-              <div className="flex-1 text-center pl-3">
-                <p
-                  className="text-2xl sm:text-3xl font-normal text-stone-100 leading-snug drop-shadow-md"
-                  style={{
-                    fontFamily:
-                      "'Caveat', 'Playfair Display', cursive, sans-serif",
-                  }}
-                >
-                  Good Food
-                  <br />
-                  Brings People
-                  <br />
-                  <span className="text-red-400 font-semibold">Together ❤️</span>
-                </p>
-              </div>
-            </div>
-
-            {/* Steaming Noodle Bowl Photography */}
-            <div className="relative w-full h-56 sm:h-64 rounded-3xl overflow-hidden shadow-2xl border border-white/10 group">
-              <Image
-                src="https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=800&q=80"
-                alt="Chinese noodles bowl"
-                fill
-                priority
-                unoptimized
-                sizes="(max-width: 448px) 100vw, 448px"
-                className="object-cover group-hover:scale-105 transition-transform duration-700 brightness-90"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0c0c0e] via-transparent to-black/20" />
-            </div>
+          {/* Bottom action area */}
+          <div className="relative z-10 px-5 pb-16 sm:pb-20 flex flex-col gap-3.5 items-center">
+            {/* Handwritten slogan matching reference design */}
+            <p
+              className="text-xl sm:text-2xl font-normal text-stone-100 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] leading-tight -rotate-2 select-none"
+              style={{
+                fontFamily: "var(--font-caveat), 'Caveat', cursive, sans-serif",
+              }}
+            >
+              Good Food Brings People Together ❤️
+            </p>
 
             {/* Start Ordering CTA Button */}
             <button
               onClick={() => setStep("select_table")}
-              className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-[#e52433] via-[#d91e2b] to-[#b91c1c] py-4 text-base font-bold text-white shadow-xl shadow-red-950/60 hover:brightness-110 active:scale-[0.98] transition-all"
+              className="flex w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-[#e52433] via-[#d91e2b] to-[#b91c1c] py-4 text-base font-bold text-white shadow-2xl shadow-red-950/80 hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
             >
               <span>Start Ordering</span>
               <ArrowRight size={18} strokeWidth={2.5} />
             </button>
           </div>
-
-          {/* Bottom 3 Feature Badges */}
-          <footer className="relative z-10 pt-2 border-t border-white/10">
-            <AsianFeatureBadges
-              items={[
-                { icon: "🌿", label: "FRESH", sub: "INGREDIENTS" },
-                { icon: "🥢", label: "AUTHENTIC", sub: "FLAVOURS" },
-                { icon: "👥", label: "HAPPIER", sub: "PEOPLE" },
-              ]}
-              variant="dark"
-            />
-          </footer>
         </div>
       </div>
     );
@@ -194,7 +165,9 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
       className="min-h-dvh w-full flex justify-center bg-[#f5efe6] text-stone-900 selection:bg-red-500/30"
       style={{ "--accent": accent } as CSSProperties}
     >
-      <div className="w-full max-w-md min-h-dvh relative flex flex-col justify-between p-5 bg-[#faf6ef] border-x border-stone-200/80 shadow-2xl">
+      <div className="w-full max-w-md min-h-dvh relative flex flex-col justify-between p-5 bg-[#faf6ef] border-x border-stone-200/80 shadow-2xl overflow-hidden">
+        {/* Subtle bamboo background decoration matching Screen 2 */}
+        <BambooBackgroundSvg className="absolute -top-6 -left-6 w-36 h-44 z-0 pointer-events-none" />
         {/* Top Header with Back button and Brand */}
         <div>
           <div className="flex items-center justify-between">

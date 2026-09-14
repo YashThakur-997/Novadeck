@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Bell, BellRing, Check, Loader2, MapPin, X } from "lucide-react";
 import { callWaiter, readCustomerSession } from "@/lib/waiter-api";
 import { cn } from "@/lib/utils";
+import { WaiterIcon } from "../order/chinese-hub-brand";
 
 const DEFAULT_ACCENT = "#16a34a";
 const COOLDOWN_SECONDS = 30;
@@ -137,9 +138,13 @@ export default function WaiterBell({
             <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-muted-foreground/30" />
 
             <div className="flex items-center gap-3">
-              <div className="flex size-11 items-center justify-center rounded-2xl text-white shadow-md" style={{ background: accent }}>
-                {status === "success" ? <Check size={22} strokeWidth={3} /> : <Bell size={22} />}
-              </div>
+              {status === "success" ? (
+                <div className="flex size-11 items-center justify-center rounded-2xl text-white shadow-md shrink-0" style={{ background: accent }}>
+                  <Check size={22} strokeWidth={3} />
+                </div>
+              ) : (
+                <WaiterIcon className="size-12 rounded-full shadow-md shrink-0" />
+              )}
               <div className="min-w-0 flex-1">
                 <h3 className="text-base font-extrabold tracking-tight text-foreground">
                   Call the Waiter
@@ -170,23 +175,24 @@ export default function WaiterBell({
               <label className="text-xs font-bold text-muted-foreground block mb-2">
                 Your Table Number
               </label>
-              <div className="grid grid-cols-5 gap-2 max-h-44 overflow-y-auto p-0.5">
-                {tableOptions.map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => setSelectedTable(num)}
-                    className={cn(
-                      "rounded-xl border py-2.5 text-xs font-bold transition-all active:scale-95",
-                      selectedTable === num
-                        ? "text-white shadow-sm border-transparent"
-                        : "border-border bg-background hover:border-emerald-500 text-foreground"
-                    )}
-                    style={selectedTable === num ? { background: accent } : undefined}
-                  >
-                    T{num}
-                  </button>
-                ))}
+              <div className="relative">
+                <select
+                  value={selectedTable || ""}
+                  onChange={(e) => setSelectedTable(Number(e.target.value))}
+                  className="w-full appearance-none rounded-xl border border-border bg-background px-3 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  <option value="" disabled>Select your table...</option>
+                  {tableOptions.map((num) => (
+                    <option key={num} value={num}>
+                      Table {num}
+                    </option>
+                  ))}
+                </select>
+                <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted-foreground">
+                  <svg className="h-4 w-4 fill-current" viewBox="0 0 20 20">
+                    <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
+                  </svg>
+                </div>
               </div>
             </div>
 

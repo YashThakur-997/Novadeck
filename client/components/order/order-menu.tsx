@@ -29,10 +29,10 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
   const [showSearchInput, setShowSearchInput] = useState(true);
 
   useEffect(() => {
-    if (hydrated && !sessionId) router.replace(`/${slug}/order`);
+    if (hydrated && !sessionId) {
+      router.replace(`/${slug}/order`);
+    }
   }, [hydrated, sessionId, slug, router]);
-
-  if (hydrated && !sessionId) return null;
 
   const allCategories = restaurant.categories || [];
   const allItems = allCategories.flatMap((c) => c.items);

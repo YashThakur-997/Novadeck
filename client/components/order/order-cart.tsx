@@ -38,8 +38,6 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
     if (hydrated && !sessionId) router.replace(`/${slug}/order`);
   }, [hydrated, sessionId, slug, router]);
 
-  if (hydrated && !sessionId) return null;
-
   const allItems = restaurant.categories.flatMap((c) => c.items);
   const rows = allItems
     .filter((i) => (cart[i.id] ?? 0) > 0)

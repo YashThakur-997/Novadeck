@@ -45,8 +45,6 @@ export default function ItemDetails({
     }
   }, [hydrated, cart, item.id]);
 
-  if (hydrated && !sessionId) return null;
-
   const handleAddToCart = () => {
     setBusy(true);
     setQty(item.id, qty);

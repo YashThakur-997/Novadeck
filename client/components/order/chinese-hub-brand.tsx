@@ -218,6 +218,62 @@ export function OrientalWatermarkFooter({ className = "" }: { className?: string
 }
 
 /**
+ * Cherry Blossom Branch SVG for Screen 1 & Screen 8
+ */
+export function CherryBlossomBranch({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 120 100"
+      className={`select-none pointer-events-none ${className}`}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      {/* Branch */}
+      <path
+        d="M0 0 C30 15 60 20 100 45 C70 50 45 70 30 100"
+        stroke="#4a2c2c"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path
+        d="M40 20 C60 10 80 12 110 5"
+        stroke="#4a2c2c"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      {/* Blossoms */}
+      <circle cx="35" cy="18" r="5" fill="#d91e2b" />
+      <circle cx="35" cy="18" r="2.5" fill="#ff7675" />
+      <circle cx="70" cy="30" r="6" fill="#d91e2b" />
+      <circle cx="70" cy="30" r="3" fill="#ff7675" />
+      <circle cx="95" cy="42" r="5.5" fill="#d91e2b" />
+      <circle cx="95" cy="42" r="2.5" fill="#ff7675" />
+      <circle cx="105" cy="7" r="4.5" fill="#d91e2b" />
+      <circle cx="60" cy="12" r="5" fill="#d91e2b" />
+      <circle cx="45" cy="65" r="4" fill="#d91e2b" />
+    </svg>
+  );
+}
+
+/**
+ * Bamboo Watercolor Wash Background for Screen 2 and Screen 7
+ */
+export function BambooBackgroundSvg({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 100 120"
+      className={`select-none pointer-events-none opacity-15 fill-stone-700 ${className}`}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M10 120 C12 80 15 40 18 0 L22 0 C19 40 16 80 14 120 Z" />
+      <path d="M18 45 C35 35 50 20 60 0 C50 15 35 30 18 40 Z" />
+      <path d="M16 75 C30 65 45 50 55 30 C45 45 30 60 16 70 Z" />
+      <path d="M14 95 C25 88 38 75 48 60 C38 72 25 85 14 90 Z" />
+    </svg>
+  );
+}
+
+/**
  * 3 Bottom Feature Badges (Fresh Ingredients, Authentic Flavours, Happier People)
  */
 export function AsianFeatureBadges({
@@ -260,5 +316,68 @@ export function AsianFeatureBadges({
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * Waiter Icon SVG for Waiter Bell
+ */
+export function WaiterIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 200 200"
+      className={`select-none ${className}`}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      {/* Outer Ring */}
+      <circle cx="100" cy="100" r="95" fill="#111" stroke="#d91e2b" strokeWidth="8" />
+      <circle cx="100" cy="100" r="88" stroke="#d91e2b" strokeWidth="2" strokeOpacity="0.4" />
+
+      {/* Body / Uniform */}
+      <path
+        d="M50 170 C50 120 70 95 100 95 C130 95 150 120 150 170"
+        fill="#222"
+      />
+      {/* Red trim/collar */}
+      <path d="M85 95 L100 115 L115 95" stroke="#d91e2b" strokeWidth="6" strokeLinejoin="round" />
+      <rect x="97" y="115" width="6" height="50" fill="#d91e2b" />
+      <circle cx="100" cy="125" r="3" fill="#e5a987" />
+      <circle cx="100" cy="145" r="3" fill="#e5a987" />
+
+      {/* Hands / Arms */}
+      <path d="M50 150 C40 150 40 160 50 160 Z" fill="#e5a987" />
+      {/* Right arm holding tray */}
+      <path d="M150 145 C160 145 160 155 150 155 Z" fill="#e5a987" />
+
+      {/* Tray */}
+      <ellipse cx="145" cy="125" rx="25" ry="4" fill="transparent" stroke="#eab308" strokeWidth="2" />
+      {/* Cup on tray */}
+      <path d="M130 123 L134 105 C145 105 156 105 160 123 Z" fill="#d91e2b" />
+      <path d="M160 110 C166 110 166 118 160 118" fill="none" stroke="#d91e2b" strokeWidth="2" />
+      {/* Steam from cup */}
+      <path d="M140 100 Q138 95 142 90 T140 80" stroke="#eab308" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <path d="M150 100 Q148 95 152 90 T150 80" stroke="#eab308" strokeWidth="2" fill="none" strokeLinecap="round" />
+
+      {/* Head & Face */}
+      <circle cx="100" cy="80" r="22" fill="#e5a987" />
+      {/* Hat */}
+      <path d="M55 55 L145 55 L115 42 L85 42 Z" fill="#d91e2b" />
+      <rect x="75" y="65" width="50" height="4" fill="#eab308" />
+      <path d="M80 65 Q90 50 120 65 Z" fill="#222" />
+
+      {/* Counter text "CHINESE HUB 04" at bottom */}
+      <text
+        x="100"
+        y="185"
+        textAnchor="middle"
+        fill="#eab308"
+        fontSize="10"
+        fontWeight="bold"
+        letterSpacing="0.2em"
+      >
+        CHINESE HUB 04
+      </text>
+    </svg>
   );
 }

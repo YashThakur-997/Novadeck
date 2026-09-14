@@ -17,6 +17,7 @@ import { useOrder } from "@/lib/order-context";
 import { useSession } from "./use-session";
 import {
   AsianFeatureBadges,
+  CherryBlossomBranch,
   ChineseCalligraphyStamp,
   ChineseHubLogo,
 } from "./chinese-hub-brand";
@@ -50,6 +51,9 @@ export default function PaymentComplete({
   return (
     <div className="min-h-dvh w-full flex justify-center bg-[#070709] text-stone-100 selection:bg-red-500/30">
       <div className="w-full max-w-md min-h-dvh relative flex flex-col justify-between p-5 bg-[#0c0c0e] border-x border-white/5 shadow-2xl overflow-hidden">
+        {/* Cherry Blossom branch decoration matching Screen 8 */}
+        <CherryBlossomBranch className="absolute -top-2 -left-2 w-32 h-28 z-0 opacity-80" />
+
         {/* Subtle Background Glows */}
         <div className="absolute -top-12 -left-12 size-64 rounded-full bg-red-600/10 blur-3xl pointer-events-none" />
         <div className="absolute top-1/3 -right-12 size-64 rounded-full bg-red-500/10 blur-3xl pointer-events-none" />

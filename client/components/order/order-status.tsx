@@ -53,8 +53,6 @@ export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) 
     }
   }, [session, slug, router]);
 
-  if (hydrated && !sessionId) return null;
-
   const allOrders = session?.orders ?? [];
   const latestOrder = allOrders.length ? allOrders[allOrders.length - 1] : null;
 

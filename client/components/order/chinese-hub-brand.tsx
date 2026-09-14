@@ -218,6 +218,62 @@ export function OrientalWatermarkFooter({ className = "" }: { className?: string
 }
 
 /**
+ * Cherry Blossom Branch SVG for Screen 1 & Screen 8
+ */
+export function CherryBlossomBranch({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 120 100"
+      className={`select-none pointer-events-none ${className}`}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      {/* Branch */}
+      <path
+        d="M0 0 C30 15 60 20 100 45 C70 50 45 70 30 100"
+        stroke="#4a2c2c"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path
+        d="M40 20 C60 10 80 12 110 5"
+        stroke="#4a2c2c"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      {/* Blossoms */}
+      <circle cx="35" cy="18" r="5" fill="#d91e2b" />
+      <circle cx="35" cy="18" r="2.5" fill="#ff7675" />
+      <circle cx="70" cy="30" r="6" fill="#d91e2b" />
+      <circle cx="70" cy="30" r="3" fill="#ff7675" />
+      <circle cx="95" cy="42" r="5.5" fill="#d91e2b" />
+      <circle cx="95" cy="42" r="2.5" fill="#ff7675" />
+      <circle cx="105" cy="7" r="4.5" fill="#d91e2b" />
+      <circle cx="60" cy="12" r="5" fill="#d91e2b" />
+      <circle cx="45" cy="65" r="4" fill="#d91e2b" />
+    </svg>
+  );
+}
+
+/**
+ * Bamboo Watercolor Wash Background for Screen 2 and Screen 7
+ */
+export function BambooBackgroundSvg({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 100 120"
+      className={`select-none pointer-events-none opacity-15 fill-stone-700 ${className}`}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M10 120 C12 80 15 40 18 0 L22 0 C19 40 16 80 14 120 Z" />
+      <path d="M18 45 C35 35 50 20 60 0 C50 15 35 30 18 40 Z" />
+      <path d="M16 75 C30 65 45 50 55 30 C45 45 30 60 16 70 Z" />
+      <path d="M14 95 C25 88 38 75 48 60 C38 72 25 85 14 90 Z" />
+    </svg>
+  );
+}
+
+/**
  * 3 Bottom Feature Badges (Fresh Ingredients, Authentic Flavours, Happier People)
  */
 export function AsianFeatureBadges({

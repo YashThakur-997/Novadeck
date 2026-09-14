@@ -318,3 +318,66 @@ export function AsianFeatureBadges({
     </div>
   );
 }
+
+/**
+ * Waiter Icon SVG for Waiter Bell
+ */
+export function WaiterIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 200 200"
+      className={`select-none ${className}`}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      {/* Outer Ring */}
+      <circle cx="100" cy="100" r="95" fill="#111" stroke="#d91e2b" strokeWidth="8" />
+      <circle cx="100" cy="100" r="88" stroke="#d91e2b" strokeWidth="2" strokeOpacity="0.4" />
+
+      {/* Body / Uniform */}
+      <path
+        d="M50 170 C50 120 70 95 100 95 C130 95 150 120 150 170"
+        fill="#222"
+      />
+      {/* Red trim/collar */}
+      <path d="M85 95 L100 115 L115 95" stroke="#d91e2b" strokeWidth="6" strokeLinejoin="round" />
+      <rect x="97" y="115" width="6" height="50" fill="#d91e2b" />
+      <circle cx="100" cy="125" r="3" fill="#e5a987" />
+      <circle cx="100" cy="145" r="3" fill="#e5a987" />
+
+      {/* Hands / Arms */}
+      <path d="M50 150 C40 150 40 160 50 160 Z" fill="#e5a987" />
+      {/* Right arm holding tray */}
+      <path d="M150 145 C160 145 160 155 150 155 Z" fill="#e5a987" />
+
+      {/* Tray */}
+      <ellipse cx="145" cy="125" rx="25" ry="4" fill="transparent" stroke="#eab308" strokeWidth="2" />
+      {/* Cup on tray */}
+      <path d="M130 123 L134 105 C145 105 156 105 160 123 Z" fill="#d91e2b" />
+      <path d="M160 110 C166 110 166 118 160 118" fill="none" stroke="#d91e2b" strokeWidth="2" />
+      {/* Steam from cup */}
+      <path d="M140 100 Q138 95 142 90 T140 80" stroke="#eab308" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <path d="M150 100 Q148 95 152 90 T150 80" stroke="#eab308" strokeWidth="2" fill="none" strokeLinecap="round" />
+
+      {/* Head & Face */}
+      <circle cx="100" cy="80" r="22" fill="#e5a987" />
+      {/* Hat */}
+      <path d="M55 55 L145 55 L115 42 L85 42 Z" fill="#d91e2b" />
+      <rect x="75" y="65" width="50" height="4" fill="#eab308" />
+      <path d="M80 65 Q90 50 120 65 Z" fill="#222" />
+
+      {/* Counter text "CHINESE HUB 04" at bottom */}
+      <text
+        x="100"
+        y="185"
+        textAnchor="middle"
+        fill="#eab308"
+        fontSize="10"
+        fontWeight="bold"
+        letterSpacing="0.2em"
+      >
+        CHINESE HUB 04
+      </text>
+    </svg>
+  );
+}

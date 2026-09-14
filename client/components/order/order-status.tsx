@@ -124,12 +124,12 @@ export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) 
               <div className="mt-8 px-1">
                 <div className="relative flex items-center justify-between">
                   {/* Background Track */}
-                  <div className="absolute top-1/2 left-4 right-4 -translate-y-1/2 h-0.5 bg-white/10 z-0" />
+                  <div className="absolute top-[20px] left-[20px] right-[20px] -translate-y-1/2 h-[3px] bg-white/10 z-0 rounded-full" />
                   {/* Active Track */}
                   <div
-                    className="absolute top-1/2 left-4 -translate-y-1/2 h-0.5 bg-[#d91e2b] z-0 transition-all duration-500"
+                    className="absolute top-[20px] left-[20px] -translate-y-1/2 h-[3px] bg-[#d91e2b] z-0 transition-all duration-500 rounded-full"
                     style={{
-                      width: `${(currentStepIdx / (STATUS_STEPS.length - 1)) * 90}%`,
+                      width: `calc(${(currentStepIdx / (STATUS_STEPS.length - 1))} * (100% - 40px))`,
                     }}
                   />
 
@@ -144,7 +144,7 @@ export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) 
                         className="relative z-10 flex flex-col items-center"
                       >
                         <div
-                          className={`flex size-9 sm:size-10 items-center justify-center rounded-full transition-all duration-300 ${
+                          className={`flex size-10 items-center justify-center rounded-full transition-all duration-300 ${
                             isCurrent
                               ? "bg-[#d91e2b] text-white shadow-lg shadow-red-900/60 ring-4 ring-red-500/20 scale-110"
                               : isCompleted

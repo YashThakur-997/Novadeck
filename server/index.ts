@@ -3,9 +3,10 @@ import app from "./app";
 import { expireStaleSessions } from "./controllers/order.controller";
 
 const PORT = Number(process.env.PORT ?? 4000);
+const HOST = process.env.HOST ?? "0.0.0.0";
 
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+app.listen(PORT, HOST, () => {
+  console.log(`Server is running on http://${HOST}:${PORT}`);
 
   // Auto-expire stale sessions every 5 minutes in the background
   const FIVE_MINUTES = 5 * 60 * 1000;

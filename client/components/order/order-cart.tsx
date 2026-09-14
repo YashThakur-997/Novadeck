@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import {
-  ChevronRight,
+  ArrowLeft,
   Loader2,
   Minus,
   Plus,
@@ -16,6 +16,7 @@ import type { Restaurant } from "@/lib/api";
 import { computeCartTotal, formatPrice, placeOrder } from "@/lib/order-api";
 import { useOrder } from "@/lib/order-context";
 import OrderScaffold from "./order-scaffold";
+import { OrientalWatermarkFooter } from "./chinese-hub-brand";
 
 export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
   const router = useRouter();
@@ -75,144 +76,143 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
       title="Your Cart"
       subtitle={tableNumber ? `Table ${tableNumber}` : undefined}
       backTo={`/${slug}/order/menu`}
+      theme="light"
       rightElement={
         rows.length > 0 ? (
           <button
             onClick={clearCart}
-            className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline px-2 py-1"
+            className="text-xs font-bold text-[#d91e2b] hover:underline px-2 py-1"
           >
-            Clear
+            Clear All
           </button>
         ) : null
       }
     >
-      <div className="px-4 pt-3 pb-8">
+      <div className="px-4 pt-3 pb-8 flex flex-col justify-between min-h-[calc(100vh-60px)]">
         {rows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="flex size-16 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600">
+          <div className="flex flex-col items-center justify-center py-20 text-center flex-1">
+            <div className="flex size-16 items-center justify-center rounded-2xl bg-red-100/60 text-[#d91e2b]">
               <ShoppingBag size={28} />
             </div>
-            <h3 className="mt-4 text-base font-bold text-foreground">
+            <h3 className="mt-4 text-base font-extrabold text-stone-900">
               Your cart is empty
             </h3>
-            <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-              Explore our menu and add delicious dishes to start your dining session.
+            <p className="mt-1 max-w-xs text-xs text-stone-600">
+              Explore our menu and add delicious Chinese dishes to start your meal.
             </p>
             <button
               onClick={() => router.push(`/${slug}/order/menu`)}
-              className="mt-6 flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-xs font-bold text-white shadow-md transition-all hover:bg-emerald-700 active:scale-95"
+              className="mt-6 flex items-center gap-2 rounded-xl bg-[#d91e2b] px-5 py-3 text-xs font-bold text-white shadow-md hover:bg-[#b91c1c] active:scale-95 transition-all"
             >
               <Utensils size={14} />
               Browse Menu
             </button>
           </div>
         ) : (
-          <div>
-            {/* Cart Items List matching Screen 4 */}
-            <div className="space-y-3">
-              {rows.map(({ item, qty }) => {
-                const lineTotal = Number(item.price) * qty;
-                return (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-background p-3.5 shadow-sm"
-                  >
-                    {/* Item Thumbnail & Name */}
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-muted">
-                        {item.imageUrl ? (
-                          <Image
-                            src={item.imageUrl}
-                            alt={item.name}
-                            fill
-                            unoptimized
-                            sizes="56px"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <div className="flex size-full items-center justify-center font-bold text-muted-foreground/40">
-                            {item.name.charAt(0)}
-                          </div>
-                        )}
+          <div className="flex-1 flex flex-col justify-between">
+            <div>
+              {/* Cart Items List matching Screen 5 */}
+              <div className="space-y-3">
+                {rows.map(({ item, qty }) => {
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs"
+                    >
+                      {/* Item Thumbnail & Name */}
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-stone-100">
+                          {item.imageUrl ? (
+                            <Image
+                              src={item.imageUrl}
+                              alt={item.name}
+                              fill
+                              unoptimized
+                              sizes="56px"
+                              className="object-cover"
+                            />
+                          ) : (
+                            <div className="flex size-full items-center justify-center font-bold text-stone-400">
+                              {item.name.charAt(0)}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <h4 className="truncate text-sm font-extrabold text-stone-900">
+                            {item.name}
+                          </h4>
+                          <p className="mt-0.5 text-xs font-black text-stone-800">
+                            {formatPrice(item.price)}
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="min-w-0 flex-1">
-                        <h4 className="truncate text-sm font-bold text-foreground">
-                          {item.name}
-                        </h4>
-                        <p className="mt-0.5 text-xs text-muted-foreground font-medium">
-                          {formatPrice(item.price)} × {qty}
-                        </p>
-                        <p className="mt-0.5 text-xs font-extrabold text-foreground">
-                          {formatPrice(lineTotal)}
-                        </p>
+                      {/* Stepper & Trash matching Screen 5 */}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 p-1">
+                          <button
+                            onClick={() => setQty(item.id, qty - 1)}
+                            className="flex size-7 items-center justify-center rounded-lg bg-white text-stone-800 shadow-2xs hover:bg-stone-100 active:scale-95"
+                          >
+                            <Minus size={13} strokeWidth={2.5} />
+                          </button>
+                          <span className="min-w-5 text-center text-xs font-black text-stone-900">
+                            {qty}
+                          </span>
+                          <button
+                            onClick={() => setQty(item.id, qty + 1)}
+                            className="flex size-7 items-center justify-center rounded-lg bg-[#d91e2b] text-white shadow-2xs hover:bg-[#b91c1c] active:scale-95"
+                          >
+                            <Plus size={13} strokeWidth={2.5} />
+                          </button>
+                        </div>
+
+                        <button
+                          onClick={() => setQty(item.id, 0)}
+                          aria-label="Remove item"
+                          className="flex size-8 items-center justify-center rounded-xl text-stone-400 hover:bg-red-50 hover:text-red-600 transition-colors"
+                        >
+                          <Trash2 size={16} />
+                        </button>
                       </div>
                     </div>
-
-                    {/* Stepper & Trash matching Screen 4 */}
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/30 p-1">
-                        <button
-                          onClick={() => setQty(item.id, qty - 1)}
-                          className="flex size-7 items-center justify-center rounded-lg bg-background text-foreground shadow-xs hover:bg-muted active:scale-95"
-                        >
-                          <Minus size={13} strokeWidth={2.5} />
-                        </button>
-                        <span className="min-w-5 text-center text-xs font-bold text-foreground">
-                          {qty}
-                        </span>
-                        <button
-                          onClick={() => setQty(item.id, qty + 1)}
-                          className="flex size-7 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 active:scale-95"
-                        >
-                          <Plus size={13} strokeWidth={2.5} />
-                        </button>
-                      </div>
-
-                      <button
-                        onClick={() => setQty(item.id, 0)}
-                        aria-label="Remove item"
-                        className="flex size-8 items-center justify-center rounded-xl text-muted-foreground hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Note for kitchen */}
-            <div className="mt-5 rounded-2xl border border-border bg-background p-4 shadow-sm">
-              <label className="block text-xs font-bold text-foreground">
-                Kitchen / Cooking instructions{" "}
-                <span className="font-normal text-muted-foreground">
-                  (optional)
-                </span>
-              </label>
-              <textarea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="e.g. less spicy, no onions, extra napkins…"
-                maxLength={200}
-                rows={2}
-                className="mt-2 w-full rounded-xl border border-border bg-muted/20 p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-emerald-600 focus:outline-none"
-              />
-            </div>
-
-            {error && (
-              <div className="mt-4 rounded-xl bg-destructive/10 px-3 py-2.5 text-xs font-medium text-destructive text-center">
-                {error}
+                  );
+                })}
               </div>
-            )}
 
-            {/* Subtotal & Place Order Bottom Area matching Screen 4 */}
-            <div className="mt-6 rounded-2xl border border-border bg-background p-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-muted-foreground">
+              {/* Special Instructions (Optional) matching Screen 5 */}
+              <div className="mt-5 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
+                <label className="block text-xs font-extrabold text-stone-900">
+                  Special Instructions{" "}
+                  <span className="font-normal text-stone-500">
+                    (Optional)
+                  </span>
+                </label>
+                <textarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="e.g. less spicy, no onions, extra napkins..."
+                  maxLength={200}
+                  rows={2}
+                  className="mt-2 w-full rounded-xl border border-stone-200 bg-stone-50/70 p-3 text-xs text-stone-900 placeholder:text-stone-400 focus:border-[#d91e2b] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              {error && (
+                <div className="mt-4 rounded-xl bg-red-50 border border-red-200 p-3 text-xs font-semibold text-red-600 text-center">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            {/* Subtotal & Place Order matching Screen 5 */}
+            <div className="mt-6">
+              <div className="flex items-center justify-between px-1 mb-3">
+                <span className="text-sm font-bold text-stone-700">
                   Subtotal
                 </span>
-                <span className="text-xl font-extrabold text-foreground">
+                <span className="text-xl font-black text-stone-900">
                   {formatPrice(subtotal)}
                 </span>
               </div>
@@ -220,19 +220,22 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
               <button
                 onClick={handlePlaceOrder}
                 disabled={busy}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-4 text-base font-bold text-white shadow-lg transition-all hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#d91e2b] py-4 text-base font-bold text-white shadow-xl shadow-red-900/30 transition-all hover:bg-[#b91c1c] active:scale-[0.99] disabled:opacity-60"
               >
                 {busy ? (
                   <Loader2 size={18} className="animate-spin" />
                 ) : (
                   <Utensils size={18} />
                 )}
-                Place Order
+                <span>Place Order</span>
               </button>
+
+              {/* Asian Pagoda Watermark Footer */}
+              <OrientalWatermarkFooter className="mt-4" />
             </div>
           </div>
         )}
       </div>
     </OrderScaffold>
   );
-}
+}

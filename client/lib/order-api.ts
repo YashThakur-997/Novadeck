@@ -7,8 +7,20 @@ export const getBaseUrl = () =>
 export const invoicePdfUrl = (slug: string, sessionId: string) =>
   `${getBaseUrl()}/api/${slug}/sessions/${sessionId}/invoice.pdf`;
 
+export type OrderType = "DINE_IN" | "PARCEL" | "DELIVERY";
 export type OrderStatus = "RECEIVED" | "CONFIRMED" | "PREPARING" | "READY" | "SERVED";
 export type SessionStatus = "OPEN" | "CLOSED";
+
+export const ORDER_TYPE_LABEL: Record<OrderType, string> = {
+  DINE_IN: "Dine In",
+  PARCEL: "Parcel",
+  DELIVERY: "Delivery",
+};
+
+export const ORDER_TYPES: OrderType[] = ["DINE_IN", "PARCEL", "DELIVERY"];
+
+export const orderTypeLabel = (type?: string | null) =>
+  type ? (ORDER_TYPE_LABEL[type as OrderType] ?? type) : "Dine In";
 
 export const ORDER_STATUS_FLOW: OrderStatus[] = [
   "RECEIVED",
@@ -39,6 +51,7 @@ export interface Order {
 export interface TableSession {
   id: string;
   tableNumber: number;
+  orderType: OrderType;
   status: SessionStatus;
   customerName: string | null;
   customerWhatsApp: string | null;
@@ -59,6 +72,7 @@ export interface TableSession {
 export interface TableSummary {
   id: string;
   tableNumber: number;
+  orderType: OrderType;
   customerName: string | null;
   customerWhatsApp?: string | null;
   paymentMethod?: string | null;
@@ -146,6 +160,7 @@ export async function createOrJoinSession(
     return {
       id: `local-session-${Date.now()}`,
       tableNumber,
+      orderType: "DINE_IN",
       status: "OPEN",
       customerName: null,
       customerWhatsApp: null,

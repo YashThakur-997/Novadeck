@@ -23,6 +23,7 @@ export interface FallbackInvoiceData {
   restaurantName: string;
   invoiceNumber: string;
   tableNumber: number | string;
+  orderType: string;
   customerName: string | null;
   customerWhatsApp: string | null;
   startedAt: Date;
@@ -47,6 +48,9 @@ const COL_QTY_R = RIGHT - 170; // 377
 const COL_RATE_R = RIGHT - 106; // 441
 const COL_AMT_R = RIGHT; // 547
 const META_LABEL_R = RIGHT - 170; // 377
+
+const orderTypeLabel = (t?: string) =>
+  ({ DINE_IN: "Dine In", PARCEL: "Parcel", DELIVERY: "Delivery" }[(t ?? "") as string] ?? t ?? "Dine In");
 
 // Helvetica width tables (per 1000 em) for ASCII 32..126
 const HELV = [
@@ -220,7 +224,7 @@ export const buildFallbackInvoicePdf = (
 
   mLeftY += mRowH;
   text("Table:", "bold", 8.5, mLeftY, LEFT + mPad, MUTED);
-  textCell(`Table ${data.tableNumber}`, "bold", 9.5, mLeftY, LEFT + mPad + 60, 170, ACCENT);
+  textCell(`Table ${data.tableNumber} - ${orderTypeLabel(data.orderType)}`, "bold", 9.5, mLeftY, LEFT + mPad + 60, 170, ACCENT);
 
   // Right Column
   let mRightY = metaBoxY + mPad;

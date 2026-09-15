@@ -23,6 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import ImageUploader from "./image-uploader"
+import { useI18n } from "@/lib/i18n"
 
 interface RestaurantSettings {
   name: string
@@ -51,6 +52,7 @@ const socialFields: SocialField[] = [
 
 export default function SettingsForm() {
   const { api } = useAuth()
+  const { t } = useI18n()
   const [settings, setSettings] = useState<RestaurantSettings | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -109,7 +111,7 @@ export default function SettingsForm() {
       })
       .catch((err) => {
         if (cancelled) return
-        setError(err instanceof Error ? err.message : "Failed to load settings")
+        setError(err instanceof Error ? err.message : t("Failed to load settings"))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -149,7 +151,7 @@ export default function SettingsForm() {
       setError(null)
       setTimeout(() => setSaved(false), 2500)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save settings")
+      setError(err instanceof Error ? err.message : t("Failed to save settings"))
     } finally {
       setBusy(false)
     }
@@ -159,7 +161,7 @@ export default function SettingsForm() {
     return (
       <p className="flex items-center gap-2 py-16 text-sm text-muted-foreground">
         <Loader2 size={18} className="animate-spin" />
-        Loading settingsâ€¦
+        {t("Loading settings…")}
       </p>
     )
   }
@@ -167,7 +169,7 @@ export default function SettingsForm() {
   if (!settings) {
     return (
       <p className="py-16 text-center text-sm text-muted-foreground">
-        Unable to load settings.
+        {t("Unable to load settings.")}
       </p>
     )
   }
@@ -175,9 +177,9 @@ export default function SettingsForm() {
   return (
     <form onSubmit={handleSave} className="max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t("Settings")}</h1>
         <p className="text-sm text-muted-foreground">
-          Restaurant details, theme, and social links shown to customers
+          {t("Restaurant details, theme, and social links shown to customers")}
         </p>
       </div>
 
@@ -189,21 +191,21 @@ export default function SettingsForm() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Restaurant</CardTitle>
+          <CardTitle>{t("Restaurant")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">
           <div className="space-y-2">
-            <Label>Restaurant image</Label>
+            <Label>{t("Restaurant image")}</Label>
             <ImageUploader
               value={settings.imageUrl}
               onChange={(url) => update({ imageUrl: url })}
             />
             <p className="text-xs text-muted-foreground">
-              Shown as a cover photo at the top of your QR menu page.
+              {t("Shown as a cover photo at the top of your QR menu page.")}
             </p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="st-name">Restaurant name</Label>
+            <Label htmlFor="st-name">{t("Restaurant name")}</Label>
             <Input
               id="st-name"
               value={settings.name}
@@ -211,7 +213,7 @@ export default function SettingsForm() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="st-count">Number of tables</Label>
+            <Label htmlFor="st-count">{t("Number of tables")}</Label>
             <Input
               id="st-count"
               type="number"
@@ -225,12 +227,11 @@ export default function SettingsForm() {
               }
             />
             <p className="text-xs text-muted-foreground">
-              Customers pick their seat from these on the table QR. Occupied
-              tables are hidden until the guests leave.
+              {t("Customers pick their seat from these on the table QR. Occupied tables are hidden until the guests leave.")}
             </p>
           </div>
           <div className="space-y-2">
-            <Label>Table QR URL</Label>
+            <Label>{t("Table QR URL")}</Label>
             <div className="flex items-center gap-2">
               <div className="flex h-10 flex-1 items-center gap-2 rounded-2xl border border-border bg-muted/50 px-3 text-sm text-muted-foreground">
                 <QrCode size={16} className="shrink-0" />
@@ -242,11 +243,11 @@ export default function SettingsForm() {
                 onClick={() => window.open(`/${settings.slug}/order`, "_blank")}
               >
                 <ExternalLink size={15} />
-                Open
+                {t("Open")}
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Put this on tables. Guests scan, pick their table, and order.
+              {t("Put this on tables. Guests scan, pick their table, and order.")}
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -261,7 +262,7 @@ export default function SettingsForm() {
                 />
               </div>
               <div className="text-center">
-                <p className="text-sm font-semibold">Table QR</p>
+                <p className="text-sm font-semibold">{t("Table QR")}</p>
                 <p className="break-all text-xs text-muted-foreground">
                   {orderUrl}
                 </p>
@@ -274,16 +275,16 @@ export default function SettingsForm() {
                   onClick={() => downloadQr(qrRef.current, `${settings?.slug}-table-qr.png`)}
                 >
                   <Download size={14} />
-                  Save image
+                  {t("Save image")}
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => printQr(qrRef.current, "Scan to pick your table & order", orderUrl)}
+                  onClick={() => printQr(qrRef.current, t("Scan to pick your table & order"), orderUrl)}
                 >
                   <Printer size={14} />
-                  Print
+                  {t("Print")}
                 </Button>
               </div>
             </div>
@@ -299,7 +300,7 @@ export default function SettingsForm() {
                 />
               </div>
               <div className="text-center">
-                <p className="text-sm font-semibold">Review QR</p>
+                <p className="text-sm font-semibold">{t("Review QR")}</p>
                 <a
                   href={reviewUrl}
                   target="_blank"
@@ -317,23 +318,22 @@ export default function SettingsForm() {
                   onClick={() => downloadQr(reviewQrRef.current, `${settings?.slug}-review-qr.png`)}
                 >
                   <Download size={14} />
-                  Save image
+                  {t("Save image")}
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => printQr(reviewQrRef.current, "Scan to leave a Google Review", reviewUrl)}
+                  onClick={() => printQr(reviewQrRef.current, t("Scan to leave a Google Review"), reviewUrl)}
                 >
                   <Printer size={14} />
-                  Print
+                  {t("Print")}
                 </Button>
               </div>
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Use the Table QR on tables, and the Review QR at the counter for
-            feedback.
+            {t("Use the Table QR on tables, and the Review QR at the counter for feedback.")}
           </p>
         </CardContent>
       </Card>
@@ -342,13 +342,13 @@ export default function SettingsForm() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Palette size={16} />
-            Theme
+            {t("Theme")}
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">
           <div className="flex items-center gap-4">
             <div className="space-y-2">
-              <Label htmlFor="st-color">Primary color</Label>
+              <Label htmlFor="st-color">{t("Primary color")}</Label>
               <div className="flex items-center gap-2">
                 <input
                   id="st-color"
@@ -379,7 +379,7 @@ export default function SettingsForm() {
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Used as your accent color on the customer-facing menu page.
+              {t("Used as your accent color on the customer-facing menu page.")}
             </p>
           </div>
         </CardContent>
@@ -387,7 +387,7 @@ export default function SettingsForm() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Social links</CardTitle>
+          <CardTitle>{t("Social links")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">
           {socialFields.map((field) => {
@@ -396,7 +396,7 @@ export default function SettingsForm() {
               <div key={field.key} className="space-y-2">
                 <Label htmlFor={`sl-${field.key}`} className="flex items-center gap-1.5">
                   <Icon size={14} className="text-muted-foreground" />
-                  {field.label}
+                  {t(field.label)}
                 </Label>
                 <Input
                   id={`sl-${field.key}`}
@@ -413,11 +413,11 @@ export default function SettingsForm() {
       <div className="flex items-center gap-3">
         <Button type="submit" size="lg" disabled={busy}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
-          Save settings
+          {t("Save settings")}
         </Button>
         {saved && (
           <span className="text-sm font-medium text-primary">
-            Settings saved
+            {t("Settings saved")}
           </span>
         )}
       </div>

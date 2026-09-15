@@ -16,8 +16,9 @@ import {
   Utensils,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import type { TableSummary } from "@/lib/order-api";
-import { formatPrice } from "@/lib/order-api";
+import type { OrderType, TableSummary } from "@/lib/order-api";
+import { ORDER_TYPES, ORDER_TYPE_LABEL, formatPrice } from "@/lib/order-api";
+import { useI18n } from "@/lib/i18n";
 import TableSession from "./table-session";
 import ManagerOrderBuilder from "./manager-order-builder";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ interface RestaurantSettings {
 
 export default function LiveTables() {
   const { api } = useAuth();
+  const { t } = useI18n();
   const [tables, setTables] = useState<TableSummary[] | null>(null);
   const [settings, setSettings] = useState<RestaurantSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +41,7 @@ export default function LiveTables() {
   const [guestName, setGuestName] = useState("");
   const [guestWhatsApp, setGuestWhatsApp] = useState("");
   const [guestNote, setGuestNote] = useState("");
+  const [orderType, setOrderType] = useState<OrderType>("DINE_IN");
   const [transferringSession, setTransferringSession] = useState<{ id: string; tableNumber: number } | null>(null);
   const [targetTableNum, setTargetTableNum] = useState<number | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
@@ -59,7 +62,7 @@ export default function LiveTables() {
       setSettings(settingsData);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load tables");
+      setError(err instanceof Error ? err.message : t("Could not load tables"));
     }
   }, [api]);
 
@@ -101,6 +104,7 @@ export default function LiveTables() {
       setGuestName("");
       setGuestWhatsApp("");
       setGuestNote("");
+      setOrderType("DINE_IN");
       setCreatingForTable(tableNum);
     }
   };
@@ -115,6 +119,7 @@ export default function LiveTables() {
           customerName: guestName.trim() || undefined,
           customerWhatsApp: guestWhatsApp.trim() || undefined,
           note: guestNote.trim() || undefined,
+          orderType: orderType ?? undefined,
         }),
       });
       if (res.session) {
@@ -123,7 +128,7 @@ export default function LiveTables() {
         await refresh();
       }
     } catch (err) {
-      alert("Failed to start table session: " + (err instanceof Error ? err.message : String(err)));
+      alert(t("Failed to start table session: {message}", { message: err instanceof Error ? err.message : String(err) }));
     } finally {
       setActionBusy(false);
     }
@@ -141,7 +146,7 @@ export default function LiveTables() {
       setTargetTableNum(null);
       await refresh();
     } catch (err) {
-      alert("Failed to transfer table: " + (err instanceof Error ? err.message : String(err)));
+      alert(t("Failed to transfer table: {message}", { message: err instanceof Error ? err.message : String(err) }));
     } finally {
       setActionBusy(false);
     }
@@ -157,7 +162,7 @@ export default function LiveTables() {
       });
       await refresh();
     } catch (err) {
-      alert("Failed to clear table: " + (err instanceof Error ? err.message : String(err)));
+      alert(t("Failed to clear table: {message}", { message: err instanceof Error ? err.message : String(err) }));
     }
   };
 
@@ -191,10 +196,10 @@ export default function LiveTables() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
-                Live Tables
+                {t("Live Tables")}
               </h1>
               <p className="mt-0.5 text-xs text-muted-foreground font-medium">
-                Real-time table status, customer order tracking, and manual session control
+                {t("Real-time table status, customer order tracking, and manual session control")}
               </p>
             </div>
 
@@ -209,7 +214,7 @@ export default function LiveTables() {
                 }`}
               >
                 <span className="size-2.5 rounded-full bg-emerald-500" />
-                <span>Available</span>
+                <span>{t("Available")}</span>
               </button>
 
               <button
@@ -221,7 +226,7 @@ export default function LiveTables() {
                 }`}
               >
                 <span className="size-2.5 rounded-full bg-rose-500" />
-                <span>Occupied</span>
+                <span>{t("Occupied")}</span>
               </button>
 
               <button
@@ -237,13 +242,13 @@ export default function LiveTables() {
                 }`}
               >
                 <span className="size-2.5 rounded-full bg-sky-500" />
-                <span>Order In Progress</span>
+                <span>{t("Order In Progress")}</span>
               </button>
 
               <button
                 onClick={refresh}
                 className="flex size-9 items-center justify-center rounded-xl border border-border bg-background text-muted-foreground hover:text-foreground transition-colors"
-                title="Refresh"
+                title={t("Refresh")}
               >
                 <RefreshCw size={15} />
               </button>
@@ -260,7 +265,7 @@ export default function LiveTables() {
           {tables === null ? (
             <div className="flex items-center justify-center gap-2 py-20 text-xs text-muted-foreground">
               <Loader2 size={20} className="animate-spin text-emerald-600" />
-              Loading live tables…
+              {t("Loading live tables…")}
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-4">
@@ -311,7 +316,7 @@ export default function LiveTables() {
                               statusType === "ORDER_IN_PROGRESS" && "text-sky-950 dark:text-sky-100"
                             )}
                           >
-                            Table {tableNum}
+                            {t("Table {num}", { num: tableNum })}
                           </p>
                           <p
                             className={cn(
@@ -321,12 +326,17 @@ export default function LiveTables() {
                               statusType === "ORDER_IN_PROGRESS" && "text-sky-700 dark:text-sky-400"
                             )}
                           >
-                            {statusType === "AVAILABLE"
-                              ? "Available"
-                              : statusType === "OCCUPIED"
-                                ? "Occupied"
-                                : "Order In Progress"}
+{statusType === "AVAILABLE"
+  ? t("Available")
+  : statusType === "OCCUPIED"
+    ? t("Occupied")
+    : t("Order In Progress")}
                           </p>
+                          {session && statusType !== "AVAILABLE" && (
+                            <span className="inline-flex mt-0.5 rounded bg-slate-200/70 dark:bg-slate-700/50 px-1.5 py-[1px] text-[10px] font-bold text-slate-700 dark:text-slate-300">
+                              {t(ORDER_TYPE_LABEL[session.orderType] ?? "Dine In")}
+                            </span>
+                          )}
                         </div>
 
                         <div
@@ -356,9 +366,9 @@ export default function LiveTables() {
                             setOrderBuilderTable(tableNum);
                           }}
                           className="rounded-lg bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs hover:bg-emerald-700 transition-colors"
-                          title="Place an order on behalf of a guest"
+                          title={t("Place an order on behalf of a guest")}
                         >
-                          + Order
+                          {t("+ Order")}
                         </button>
                         {session && (
                           <>
@@ -366,17 +376,17 @@ export default function LiveTables() {
                               type="button"
                               onClick={(e) => handleOpenTransferModal(e, session)}
                               className="rounded-lg bg-white/80 dark:bg-slate-900/80 border border-border px-2 py-0.5 text-[10px] font-bold text-foreground hover:bg-muted shadow-xs transition-colors"
-                              title="Move session to another table"
+                              title={t("Move session to another table")}
                             >
-                              Transfer
+                              {t("Transfer")}
                             </button>
                             <button
                               type="button"
                               onClick={(e) => handleQuickRelease(e, session)}
                               className="rounded-lg bg-white/80 dark:bg-slate-900/80 border border-border px-2 py-0.5 text-[10px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 shadow-xs transition-colors"
-                              title="Clear table session immediately"
+                              title={t("Clear table session immediately")}
                             >
-                              Clear Table
+                              {t("Clear Table")}
                             </button>
                           </>
                         )}
@@ -387,7 +397,7 @@ export default function LiveTables() {
                         {session ? (
                           <>
                             <span className="truncate text-xs text-muted-foreground font-medium">
-                              {session.customerName || "Guest"}
+                              {session.customerName || t("Guest")}
                             </span>
                             <span className="text-xs font-extrabold text-foreground">
                               {formatPrice(session.billTotal)}
@@ -395,7 +405,7 @@ export default function LiveTables() {
                           </>
                         ) : (
                           <span className="text-[11px] font-semibold text-emerald-700/80 dark:text-emerald-400/80">
-                            + Click to Open
+                            {t("+ Click to Open")}
                           </span>
                         )}
                       </div>
@@ -416,10 +426,10 @@ export default function LiveTables() {
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-foreground">
-                      Open Table {creatingForTable}
+                      {t("Open Table {num}", { num: creatingForTable })}
                     </h3>
                     <p className="text-xs text-muted-foreground">
-                      Start a dining session to take orders or seat guests
+                      {t("Start a dining session to take orders or seat guests")}
                     </p>
                   </div>
                 </div>
@@ -427,7 +437,7 @@ export default function LiveTables() {
                 <div className="space-y-3">
                   <div>
                     <label className="text-xs font-semibold text-muted-foreground block mb-1">
-                      Guest Name (Optional)
+                      {t("Guest Name (Optional)")}
                     </label>
                     <input
                       type="text"
@@ -439,7 +449,7 @@ export default function LiveTables() {
                   </div>
                   <div>
                     <label className="text-xs font-semibold text-muted-foreground block mb-1">
-                      WhatsApp / Phone (Optional)
+                      {t("WhatsApp / Phone (Optional)")}
                     </label>
                     <input
                       type="tel"
@@ -451,7 +461,7 @@ export default function LiveTables() {
                   </div>
                   <div>
                     <label className="text-xs font-semibold text-muted-foreground block mb-1">
-                      Note / Request (Optional)
+                      {t("Note / Request (Optional)")}
                     </label>
                     <input
                       type="text"
@@ -461,6 +471,29 @@ export default function LiveTables() {
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                   </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                      {t("Order Type")}
+                    </label>
+                    <div className="flex gap-2">
+                      {ORDER_TYPES.map((type) => (
+                        <button
+                          key={type}
+                          type="button"
+                          onClick={() => setOrderType(type)}
+                          className={cn(
+                            "flex-1 rounded-xl border py-2.5 text-xs font-bold transition-all",
+                            orderType === type
+                              ? "border-emerald-600 bg-emerald-600 text-white"
+                              : "border-border bg-background text-muted-foreground hover:border-emerald-500"
+                          )}
+                        >
+                          {t(ORDER_TYPE_LABEL[type])}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="mt-6 flex gap-2">
@@ -469,14 +502,14 @@ export default function LiveTables() {
                     onClick={() => setCreatingForTable(null)}
                     className="flex-1 rounded-xl border border-border py-2.5 text-xs font-bold text-muted-foreground hover:bg-muted"
                   >
-                    Cancel
+{t("Cancel")}
                   </button>
                   <button
-                    disabled={actionBusy}
-                    onClick={() => handleStartSession(creatingForTable)}
+                    disabled={actionBusy || !targetTableNum || availableTableNumbers.length === 0}
+                    onClick={handleTransferTable}
                     className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
                   >
-                    {actionBusy ? "Opening…" : "Open Table"}
+                    {actionBusy ? t("Transferring…") : t("Move to Table {num}", { num: targetTableNum ?? "" })}
                   </button>
                 </div>
               </div>
@@ -488,20 +521,20 @@ export default function LiveTables() {
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
               <div className="w-full max-w-sm rounded-3xl border border-border bg-background p-6 shadow-2xl text-left">
                 <h3 className="text-lg font-bold text-foreground">
-                  Transfer Table {transferringSession.tableNumber}
+                  {t("Transfer Table {num}", { num: transferringSession.tableNumber })}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Move this active session and all its orders to another available table. Table {transferringSession.tableNumber} will immediately become free.
+                  {t("Move this active session and all its orders to another available table. Table {num} will immediately become free.", { num: transferringSession.tableNumber })}
                 </p>
 
                 {availableTableNumbers.length === 0 ? (
                   <p className="mt-4 rounded-xl bg-destructive/10 p-3 text-xs text-destructive font-semibold text-center">
-                    No available tables to transfer to right now.
+                    {t("No available tables to transfer to right now.")}
                   </p>
                 ) : (
                   <div className="mt-4">
                     <label className="text-xs font-bold text-muted-foreground block mb-2">
-                      Select Target Table:
+                      {t("Select Target Table:")}
                     </label>
                     <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto p-1">
                       {availableTableNumbers.map((num) => (
@@ -516,7 +549,7 @@ export default function LiveTables() {
                               : "border-border bg-background hover:border-emerald-500 text-foreground"
                           )}
                         >
-                          Table {num}
+                          {t("Table {num}", { num })}
                         </button>
                       ))}
                     </div>

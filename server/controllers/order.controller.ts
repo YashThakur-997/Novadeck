@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { Prisma, OrderStatus } from "@prisma/client";
+import { Prisma, OrderStatus, OrderType } from "@prisma/client";
 import prisma from "../utils/prisma";
 import { AuthRequest } from "../middleware/auth";
 import { buildInvoicePdf } from "../utils/invoice-pdf";
@@ -8,6 +8,13 @@ import { computeBillBreakdown } from "../utils/billing";
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 const ORDER_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY"];
+const ORDER_TYPES: OrderType[] = ["DINE_IN", "PARCEL", "DELIVERY"];
+
+const toOrderType = (value: unknown): OrderType | null => {
+  if (typeof value !== "string") return null;
+  const normalized = value.toUpperCase().replace(/[\s-]+/g, "_") as OrderType;
+  return ORDER_TYPES.includes(normalized) ? normalized : null;
+};
 
 // ─── STALE SESSION CLEANUP ───────────────────────────────────────────
 
@@ -53,6 +60,7 @@ const serializeSession = (session: SessionWithOrders) => {
   const breakdown = computeBillBreakdown(session.orders);
   return {
     ...session,
+    orderType: session.orderType,
     subtotal: breakdown.subtotal.toFixed(2),
     taxRate: breakdown.taxRate,
     taxAmount: breakdown.taxAmount.toFixed(2),
@@ -256,6 +264,7 @@ export const renderInvoicePdf = async (session: InvoiceSession) => {
     restaurantName: session.restaurant?.name || "Restaurant",
     invoiceNumber: `INV-${session.id.slice(0, 6).toUpperCase()}`,
     tableNumber: session.tableNumber,
+    orderType: session.orderType,
     customerName: session.customerName,
     customerWhatsApp: session.customerWhatsApp,
     startedAt: session.startedAt,
@@ -379,6 +388,7 @@ export const listTables = async (req: AuthRequest, res: Response) => {
       return {
         id: session.id,
         tableNumber: session.tableNumber,
+        orderType: session.orderType,
         customerName: session.customerName,
         customerWhatsApp: session.customerWhatsApp,
         paymentMethod: session.paymentMethod,
@@ -607,6 +617,7 @@ export const createClientOrder = async (req: AuthRequest, res: Response) => {
       status,
       customerName,
       customerWhatsApp,
+      orderType,
     } = req.body;
 
     const restaurant = await prisma.restaurant.findUnique({
@@ -648,6 +659,13 @@ export const createClientOrder = async (req: AuthRequest, res: Response) => {
       orderStatus = status as OrderStatus;
     }
 
+    const type = toOrderType(orderType);
+    if (orderType !== undefined && type === null) {
+      return res.status(400).json({
+        error: "Invalid orderType. Must be one of DINE_IN, PARCEL, DELIVERY",
+      });
+    }
+
     const menuItems = await prisma.menuItem.findMany({
       where: {
         id: { in: [...qtyMap.keys()] },
@@ -671,9 +689,16 @@ export const createClientOrder = async (req: AuthRequest, res: Response) => {
     });
 
     if (session) {
-      const sessionData: { customerName?: string; customerWhatsApp?: string } = {};
+      const sessionData: {
+        customerName?: string;
+        customerWhatsApp?: string;
+        orderType?: OrderType;
+      } = {};
       if (customerName) sessionData.customerName = customerName;
       if (customerWhatsApp) sessionData.customerWhatsApp = customerWhatsApp;
+      if (type !== null && type !== session.orderType) {
+        sessionData.orderType = type;
+      }
       if (Object.keys(sessionData).length > 0) {
         session = await prisma.tableSession.update({
           where: { id: session.id },
@@ -685,6 +710,7 @@ export const createClientOrder = async (req: AuthRequest, res: Response) => {
         data: {
           restaurantId,
           tableNumber: tableNum,
+          orderType: type ?? "DINE_IN",
           customerName: customerName || null,
           customerWhatsApp: customerWhatsApp || null,
           status: "OPEN",
@@ -728,7 +754,7 @@ export const createClientOrder = async (req: AuthRequest, res: Response) => {
 export const manualOpenSession = async (req: AuthRequest, res: Response) => {
   try {
     const restaurantId = req.user!.restaurantId!;
-    const { tableNumber, customerName, customerWhatsApp, note } = req.body;
+    const { tableNumber, customerName, customerWhatsApp, note, orderType } = req.body;
     const tableNum = Number(tableNumber);
 
     const restaurant = await prisma.restaurant.findUnique({ where: { id: restaurantId } });
@@ -759,10 +785,18 @@ export const manualOpenSession = async (req: AuthRequest, res: Response) => {
       });
     }
 
+    const type = toOrderType(orderType);
+    if (orderType !== undefined && type === null) {
+      return res.status(400).json({
+        error: "Invalid orderType. Must be one of DINE_IN, PARCEL, DELIVERY",
+      });
+    }
+
     const session = await prisma.tableSession.create({
       data: {
         restaurantId,
         tableNumber: tableNum,
+        orderType: type ?? "DINE_IN",
         customerName: customerName || null,
         customerWhatsApp: customerWhatsApp || null,
         note: note || null,
@@ -883,6 +917,7 @@ export const updateSession = async (req: AuthRequest, res: Response) => {
       note,
       tableNumber,
       status,
+      orderType,
     } = req.body;
 
     const session = await prisma.tableSession.findFirst({ where: { id: sessionId, restaurantId } });
@@ -900,6 +935,7 @@ export const updateSession = async (req: AuthRequest, res: Response) => {
       closedAt?: Date | null;
       note?: string | null;
       tableNumber?: number;
+      orderType?: OrderType;
     } = {};
 
     if (tableNumber !== undefined) {
@@ -936,6 +972,15 @@ export const updateSession = async (req: AuthRequest, res: Response) => {
     if (customerName !== undefined) data.customerName = customerName ?? null;
     if (customerWhatsApp !== undefined) data.customerWhatsApp = customerWhatsApp ?? null;
     if (paymentMethod !== undefined) data.paymentMethod = paymentMethod ?? null;
+    if (orderType !== undefined) {
+      const type = toOrderType(orderType);
+      if (type === null) {
+        return res.status(400).json({
+          error: "Invalid orderType. Must be one of DINE_IN, PARCEL, DELIVERY",
+        });
+      }
+      data.orderType = type;
+    }
     if (paymentReceived !== undefined) {
       data.paymentReceived = Boolean(paymentReceived);
       data.paymentReceivedAt = paymentReceived ? new Date() : null;

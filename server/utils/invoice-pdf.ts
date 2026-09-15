@@ -17,6 +17,7 @@ export interface InvoiceData {
   restaurantName: string;
   invoiceNumber: string;
   tableNumber: number | string;
+  orderType: string;
   customerName: string | null;
   customerWhatsApp: string | null;
   startedAt: Date;
@@ -59,6 +60,9 @@ const COL_AMT_R = RIGHT - 8;
 
 const META_LABEL_R = RIGHT - 150;
 const META_VALUE_R = RIGHT;
+
+const orderTypeLabel = (t?: string) =>
+  ({ DINE_IN: "Dine In", PARCEL: "Parcel", DELIVERY: "Delivery" }[(t ?? "") as string] ?? t ?? "Dine In");
 
 let doc: InstanceType<typeof PDFDocument>;
 
@@ -140,7 +144,7 @@ export const buildInvoicePdf = (data: InvoiceData): Promise<Buffer> =>
     doc.font("Helvetica-Bold").fontSize(8.5).fillColor(MUTED);
     doc.text("Table:", LEFT + mPad, mLeftY, { width: 60 });
     doc.font("Helvetica-Bold").fontSize(9.5).fillColor(ACCENT);
-    doc.text(`Table ${data.tableNumber}`, LEFT + mPad + 60, mLeftY, { width: 170 });
+    doc.text(`Table ${data.tableNumber} • ${orderTypeLabel(data.orderType)}`, LEFT + mPad + 60, mLeftY, { width: 170 });
 
     // Right Column: Invoice & Payment Info
     let mRightY = metaBoxY + mPad;

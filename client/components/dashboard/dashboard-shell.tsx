@@ -21,6 +21,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { LanguageSwitcher, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface ShellNavItem {
@@ -59,6 +60,7 @@ export default function DashboardShell({
 }: DashboardShellProps) {
   const router = useRouter();
   const { user, loading, logout } = useAuth();
+  const { t } = useI18n();
 
   const items = navItems || DEFAULT_RECEPTION_NAV;
 
@@ -73,7 +75,7 @@ export default function DashboardShell({
     return (
       <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
         <Loader2 size={24} className="mr-2 animate-spin text-emerald-600" />
-        Loading MenuFlow…
+        {t("Loading MenuFlow…")}
       </div>
     );
   }
@@ -135,7 +137,7 @@ export default function DashboardShell({
                   : "text-emerald-400/90"
               )}
             >
-              Digital Dining
+              {t("Digital Dining")}
             </p>
           </div>
         </div>
@@ -160,7 +162,7 @@ export default function DashboardShell({
               >
                 <div className="flex items-center gap-3">
                   <Icon size={17} />
-                  <span>{item.label}</span>
+                  <span>{t(item.label)}</span>
                 </div>
                 {item.badge && (
                   <span
@@ -210,7 +212,7 @@ export default function DashboardShell({
                     : "text-white"
                 )}
               >
-                Reception
+                {t("Reception")}
               </p>
               <p
                 className={cn(
@@ -225,7 +227,7 @@ export default function DashboardShell({
             </div>
             <button
               onClick={handleLogout}
-              title="Logout"
+              title={t("Logout")}
               className={cn(
                 "p-1.5 rounded-lg transition-colors",
                 role === "CLIENT"
@@ -248,15 +250,18 @@ export default function DashboardShell({
               Menu<span className="text-emerald-600">Flow</span>
             </span>
             <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <span>Management Portal</span>
+              <span>{t("Management Portal")}</span>
               <span>•</span>
               <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                Live Console
+                {t("Live Console")}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
+            {role === "CLIENT" && (
+              <LanguageSwitcher />
+            )}
             <button
               onClick={() => alert("All kitchen orders and table sessions are syncing live.")}
               className="flex size-9 items-center justify-center rounded-xl border border-border bg-muted/30 text-muted-foreground hover:text-foreground transition-colors"
@@ -270,7 +275,7 @@ export default function DashboardShell({
                 R
               </div>
               <span className="text-xs font-bold text-foreground">
-                Reception
+                {t("Reception")}
               </span>
             </div>
 
@@ -278,7 +283,7 @@ export default function DashboardShell({
               onClick={handleLogout}
               className="md:hidden text-xs font-semibold text-muted-foreground hover:text-foreground"
             >
-              Logout
+              {t("Logout")}
             </button>
           </div>
         </header>
@@ -300,7 +305,7 @@ export default function DashboardShell({
                 )}
               >
                 <Icon size={14} />
-                {item.label}
+                {t(item.label)}
               </button>
             );
           })}

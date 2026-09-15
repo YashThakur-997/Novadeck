@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import ImageUploader from "./image-uploader"
+import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
 interface Item {
@@ -54,6 +55,7 @@ const emptyItem = (categoryId: string): Item => ({
 
 export default function MenuManager() {
   const { api } = useAuth()
+  const { t } = useI18n()
   const [categories, setCategories] = useState<MenuCategory[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -74,7 +76,7 @@ export default function MenuManager() {
       setCategories(await api<MenuCategory[]>("/api/client/categories"))
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load menu")
+      setError(err instanceof Error ? err.message : t("Failed to load menu"))
     } finally {
       setLoading(false)
     }
@@ -90,7 +92,7 @@ export default function MenuManager() {
       })
       .catch((err) => {
         if (cancelled) return
-        setError(err instanceof Error ? err.message : "Failed to load menu")
+        setError(err instanceof Error ? err.message : t("Failed to load menu"))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -112,7 +114,7 @@ export default function MenuManager() {
       setNewCatName("")
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to add category")
+      setError(err instanceof Error ? err.message : t("Failed to add category"))
     } finally {
       setBusyCat(false)
     }
@@ -120,14 +122,14 @@ export default function MenuManager() {
 
   const deleteCategory = async (cat: MenuCategory) => {
     const ok = window.confirm(
-      `Delete category "${cat.name}" and all ${cat.items.length} item(s)?`
+      t("Delete category {name} and all {count} item(s)?", { name: cat.name, count: cat.items.length })
     )
     if (!ok) return
     try {
       await api(`/api/client/categories/${cat.id}`, { method: "DELETE" })
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete category")
+      setError(err instanceof Error ? err.message : t("Failed to delete category"))
     }
   }
 
@@ -142,7 +144,7 @@ export default function MenuManager() {
       setRenaming({ open: false, id: "", name: "" })
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to rename category")
+      setError(err instanceof Error ? err.message : t("Failed to rename category"))
     }
   }
 
@@ -174,20 +176,20 @@ export default function MenuManager() {
       setItemDraft(null)
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save item")
+      setError(err instanceof Error ? err.message : t("Failed to save item"))
     } finally {
       setItemBusy(false)
     }
   }
 
   const deleteItem = async (item: Item) => {
-    const ok = window.confirm(`Delete "${item.name}"?`)
+    const ok = window.confirm(t('Delete "{name}"?', { name: item.name }))
     if (!ok) return
     try {
       await api(`/api/client/items/${item.id}`, { method: "DELETE" })
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete item")
+      setError(err instanceof Error ? err.message : t("Failed to delete item"))
     }
   }
 
@@ -199,16 +201,16 @@ export default function MenuManager() {
       })
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update item")
+      setError(err instanceof Error ? err.message : t("Failed to update item"))
     }
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Your menu</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t("Your menu")}</h1>
         <p className="text-sm text-muted-foreground">
-          Categories and items shown to customers via your QR menu page
+          {t("Categories and items shown to customers via your QR menu page")}
         </p>
       </div>
 
@@ -234,19 +236,19 @@ export default function MenuManager() {
           ) : (
             <Plus size={15} />
           )}
-          Add category
+          {t("Add category")}
         </Button>
       </form>
 
       {loading ? (
         <p className="flex items-center gap-2 py-16 text-sm text-muted-foreground">
           <Loader2 size={18} className="animate-spin" />
-          Loading menu…
+          {t("Loading menu…")}
         </p>
       ) : categories.length === 0 ? (
         <Card>
           <CardContent className="py-16 text-center text-sm text-muted-foreground">
-            No categories yet. Add your first one above.
+            {t("No categories yet. Add your first one above.")}
           </CardContent>
         </Card>
       ) : (
@@ -285,7 +287,7 @@ export default function MenuManager() {
             <CardContent className="space-y-3">
               {cat.items.length === 0 ? (
                 <p className="py-4 text-center text-sm text-muted-foreground">
-                  No items yet.
+                  {t("No items yet.")}
                 </p>
               ) : (
                 cat.items.map((item) => (
@@ -310,7 +312,7 @@ export default function MenuManager() {
                       ) : (
                         <Pause size={12} />
                       )}
-                      {item.isAvailable ? "Available" : "Unavailable"}
+                      {item.isAvailable ? t("Available") : t("Unavailable")}
                     </button>
                     <div className="min-w-0 flex-1">
                       <p
@@ -360,7 +362,7 @@ export default function MenuManager() {
                 onClick={() => setItemDraft(emptyItem(cat.id))}
               >
                 <Plus size={14} />
-                Add item
+                {t("Add item")}
               </Button>
             </CardContent>
           </Card>
@@ -384,11 +386,11 @@ export default function MenuManager() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Rename category</DialogTitle>
+            <DialogTitle>{t("Rename category")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={saveRename} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="cat-name">Category name</Label>
+              <Label htmlFor="cat-name">{t("Category name")}</Label>
               <Input
                 id="cat-name"
                 value={renaming.name}
@@ -401,9 +403,9 @@ export default function MenuManager() {
                 variant="ghost"
                 onClick={() => setRenaming({ open: false, id: "", name: "" })}
               >
-                Cancel
+                {t("Cancel")}
               </Button>
-              <Button type="submit">Save</Button>
+              <Button type="submit">{t("Save")}</Button>
             </div>
           </form>
         </DialogContent>
@@ -431,17 +433,18 @@ function ItemDialog({
 }: ItemDialogProps) {
   if (!draft) return null
 
+  const { t } = useI18n()
   const isEditing = Boolean(draft.id)
 
   return (
     <Dialog open={Boolean(draft)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isEditing ? "Edit item" : "Add item"}</DialogTitle>
+          <DialogTitle>{isEditing ? t("Edit item") : t("Add item")}</DialogTitle>
           <DialogDescription>
             {isEditing
-              ? "Update the item details below."
-              : "Describe what customers will see on your menu."}
+              ? t("Update the item details below.")
+              : t("Describe what customers will see on your menu.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -475,10 +478,11 @@ function DialogForm({
   onSave,
   onClose,
 }: DialogFormProps) {
+  const { t } = useI18n()
   return (
     <form onSubmit={onSave} className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="it-name">Name</Label>
+        <Label htmlFor="it-name">{t("Name")}</Label>
         <Input
           id="it-name"
           value={draft.name}
@@ -488,7 +492,7 @@ function DialogForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="it-desc">Description</Label>
+        <Label htmlFor="it-desc">{t("Description")}</Label>
         <Textarea
           id="it-desc"
           value={draft.description ?? ""}
@@ -499,7 +503,7 @@ function DialogForm({
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="it-price">Price (₹)</Label>
+          <Label htmlFor="it-price">{t("Price (₹)")}</Label>
           <Input
             id="it-price"
             type="number"
@@ -511,7 +515,7 @@ function DialogForm({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="it-cat">Category</Label>
+          <Label htmlFor="it-cat">{t("Category")}</Label>
           <select
             id="it-cat"
             value={draft.categoryId}
@@ -528,7 +532,7 @@ function DialogForm({
       </div>
 
       <div className="space-y-2">
-        <Label>Image</Label>
+        <Label>{t("Image")}</Label>
         <ImageUploader
           value={draft.imageUrl}
           onChange={(url) => onChange({ imageUrl: url ?? "" })}
@@ -542,16 +546,16 @@ function DialogForm({
           onChange={(e) => onChange({ isAvailable: e.target.checked })}
           className="size-4 accent-primary"
         />
-        Available to customers
+        {t("Available to customers")}
       </label>
 
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="ghost" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button type="submit" disabled={busy}>
           {busy && <Loader2 size={15} className="animate-spin" />}
-          {draft.id ? "Save changes" : "Add item"}
+          {draft.id ? t("Save changes") : t("Add item")}
         </Button>
       </div>
     </form>

@@ -19,7 +19,15 @@ import OrderScaffold from "./order-scaffold";
 import QtyStepper from "./qty-stepper";
 import { VegBadge } from "./chinese-hub-brand";
 
-export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
+export default function OrderMenu({
+  restaurant,
+  browseOnly = false,
+  onContinue,
+}: {
+  restaurant: Restaurant;
+  browseOnly?: boolean;
+  onContinue?: () => void;
+}) {
   const router = useRouter();
   const { slug, hydrated, sessionId, tableNumber, cart, addToCart, setQty } =
     useOrder();
@@ -29,10 +37,10 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
   const [showSearchInput, setShowSearchInput] = useState(true);
 
   useEffect(() => {
-    if (hydrated && !sessionId) {
+    if (hydrated && !sessionId && !browseOnly) {
       router.replace(`/${slug}/order`);
     }
-  }, [hydrated, sessionId, slug, router]);
+  }, [hydrated, sessionId, browseOnly, slug, router]);
 
   const allCategories = restaurant.categories || [];
   const allItems = allCategories.flatMap((c) => c.items);
@@ -70,33 +78,36 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
   return (
     <OrderScaffold
       restaurant={restaurant}
-      title={tableNumber ? `Table ${tableNumber}` : "Chinese Hub 04"}
-      subtitle="Our Menu"
+      title={browseOnly ? restaurant.name : tableNumber ? `Table ${tableNumber}` : "Chinese Hub 04"}
+      subtitle={browseOnly ? "Browse Our Menu" : "Our Menu"}
       backTo={`/${slug}/order`}
+      showBack={!browseOnly}
       theme="dark"
       rightElement={
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => router.push(`/${slug}/order/status`)}
-            className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-stone-200 shadow-xs hover:bg-white/10 active:scale-95 transition-all"
-            title="View Live Order Status"
-          >
-            <ClipboardList size={15} className="text-[#d91e2b]" />
-            <span className="hidden sm:inline">Orders</span>
-          </button>
-          {count > 0 && (
+        !browseOnly ? (
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => router.push(`/${slug}/order/cart`)}
-              className="relative flex size-9 items-center justify-center rounded-xl bg-[#d91e2b] text-white shadow-md active:scale-95 transition-all"
-              aria-label="Cart"
+              onClick={() => router.push(`/${slug}/order/status`)}
+              className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-stone-200 shadow-xs hover:bg-white/10 active:scale-95 transition-all"
+              title="View Live Order Status"
             >
-              <ShoppingBag size={17} />
-              <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-black text-[#d91e2b] shadow">
-                {count}
-              </span>
+              <ClipboardList size={15} className="text-[#d91e2b]" />
+              <span className="hidden sm:inline">Orders</span>
             </button>
-          )}
-        </div>
+            {count > 0 && (
+              <button
+                onClick={() => router.push(`/${slug}/order/cart`)}
+                className="relative flex size-9 items-center justify-center rounded-xl bg-[#d91e2b] text-white shadow-md active:scale-95 transition-all"
+                aria-label="Cart"
+              >
+                <ShoppingBag size={17} />
+                <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-black text-[#d91e2b] shadow">
+                  {count}
+                </span>
+              </button>
+            )}
+          </div>
+        ) : null
       }
     >
       <div className="px-4 pt-3 pb-28">
@@ -187,9 +198,13 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
                         {/* Clickable item details */}
                         <div
                           onClick={() =>
-                            router.push(`/${slug}/order/item/${item.id}`)
+                            browseOnly
+                              ? undefined
+                              : router.push(`/${slug}/order/item/${item.id}`)
                           }
-                          className="flex min-w-0 flex-1 items-center gap-3 cursor-pointer"
+                          className={`flex min-w-0 flex-1 items-center gap-3 ${
+                            browseOnly ? "" : "cursor-pointer"
+                          }`}
                         >
                           {/* Dish Image Thumbnail */}
                           <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-zinc-800">
@@ -231,22 +246,24 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
                         </div>
 
                         {/* Circular Red Plus Button / Stepper */}
-                        <div className="shrink-0">
-                          {qty > 0 ? (
-                            <QtyStepper
-                              qty={qty}
-                              onChange={(n) => setQty(item.id, n)}
-                            />
-                          ) : (
-                            <button
-                              onClick={() => addToCart(item.id)}
-                              aria-label={`Add ${item.name} to cart`}
-                              className="flex size-8 sm:size-9 items-center justify-center rounded-full bg-[#d91e2b] text-white shadow-md shadow-red-950/60 transition-all hover:bg-[#b91c1c] active:scale-90"
-                            >
-                              <Plus size={18} strokeWidth={2.5} />
-                            </button>
-                          )}
-                        </div>
+                        {!browseOnly && (
+                          <div className="shrink-0">
+                            {qty > 0 ? (
+                              <QtyStepper
+                                qty={qty}
+                                onChange={(n) => setQty(item.id, n)}
+                              />
+                            ) : (
+                              <button
+                                onClick={() => addToCart(item.id)}
+                                aria-label={`Add ${item.name} to cart`}
+                                className="flex size-8 sm:size-9 items-center justify-center rounded-full bg-[#d91e2b] text-white shadow-md shadow-red-950/60 transition-all hover:bg-[#b91c1c] active:scale-90"
+                              >
+                                <Plus size={18} strokeWidth={2.5} />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -257,7 +274,7 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
         )}
 
         {/* Floating Bottom Cart Pill matching Screen 3 */}
-        {count > 0 && (
+        {!browseOnly && count > 0 && (
           <div className="fixed inset-x-0 bottom-0 z-30 pb-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none">
             <div className="mx-auto max-w-md px-4 pointer-events-auto">
               <button
@@ -274,6 +291,27 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
                 </span>
                 <span className="flex items-center gap-1 text-sm font-extrabold">
                   View Cart
+                  <ChevronRight size={18} strokeWidth={2.5} />
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Floating Continue CTA while browsing in read-only mode */}
+        {browseOnly && (
+          <div className="fixed inset-x-0 bottom-0 z-30 pb-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none">
+            <div className="mx-auto max-w-md px-4 pointer-events-auto">
+              <button
+                onClick={onContinue}
+                className="flex w-full items-center justify-between rounded-2xl bg-[#d91e2b] px-5 py-4 text-white shadow-2xl shadow-red-950/80 transition-all hover:bg-[#b91c1c] active:scale-[0.99]"
+              >
+                <span className="flex items-center gap-2.5 text-sm font-extrabold">
+                  <Utensils size={18} />
+                  <span>Continue to Ordering</span>
+                </span>
+                <span className="flex items-center gap-1 text-sm font-extrabold">
+                  Select Table
                   <ChevronRight size={18} strokeWidth={2.5} />
                 </span>
               </button>

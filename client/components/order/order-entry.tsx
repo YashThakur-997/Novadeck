@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import {
   Armchair,
   ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   HelpCircle,
   Loader2,
@@ -24,6 +23,7 @@ import {
   BambooBackgroundSvg,
   ChineseHubLogo,
 } from "./chinese-hub-brand";
+import OrderMenu from "./order-menu";
 
 const DEFAULT_ACCENT = "#d91e2b";
 
@@ -34,7 +34,7 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
   const [avail, setAvail] = useState<TableAvailability | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
-  const [step, setStep] = useState<"splash" | "select_table">("splash");
+  const [step, setStep] = useState<"browse" | "select_table">("browse");
   const [selectedTable, setSelectedTable] = useState<number | null>(null);
 
   const accent = restaurant.themeConfig?.primaryColor ?? DEFAULT_ACCENT;
@@ -102,55 +102,15 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
   };
 
   // ─────────────────────────────────────────────────────────────
-  // SCREEN 1: SPLASH LANDING PAGE (Dark Asian Aesthetic)
+  // SCREEN 1: BROWSE-ONLY MENU (see menu & suggest dishes, no cart)
   // ─────────────────────────────────────────────────────────────
-  if (step === "splash" && !resuming) {
+  if (step === "browse" && !resuming) {
     return (
-      <div
-        className="min-h-dvh w-full flex justify-center bg-black text-stone-100 selection:bg-red-500/30"
-        style={{ "--accent": accent } as CSSProperties}
-      >
-        <div className="w-full max-w-md min-h-dvh relative flex flex-col justify-between overflow-hidden">
-          {/* Full-bleed background image */}
-          <Image
-            src="/chinese-hub-bg.jpg"
-            alt="Chinese Hub 04 — Your Flavour Haven"
-            fill
-            priority
-            unoptimized
-            sizes="(max-width: 448px) 100vw, 448px"
-            className="object-cover object-center"
-          />
-
-          {/* Subtle gradient overlay to keep food crisp while adding contrast at bottom */}
-          <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/80 pointer-events-none" />
-
-          {/* Spacer */}
-          <div className="flex-1" />
-
-          {/* Bottom action area */}
-          <div className="relative z-10 px-5 pb-16 sm:pb-20 flex flex-col gap-3.5 items-center">
-            {/* Handwritten slogan matching reference design */}
-            <p
-              className="text-xl sm:text-2xl font-normal text-stone-100 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] leading-tight -rotate-2 select-none"
-              style={{
-                fontFamily: "var(--font-caveat), 'Caveat', cursive, sans-serif",
-              }}
-            >
-              Good Food Brings People Together ❤️
-            </p>
-
-            {/* Start Ordering CTA Button */}
-            <button
-              onClick={() => setStep("select_table")}
-              className="flex w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-[#e52433] via-[#d91e2b] to-[#b91c1c] py-4 text-base font-bold text-white shadow-2xl shadow-red-950/80 hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
-            >
-              <span>Start Ordering</span>
-              <ArrowRight size={18} strokeWidth={2.5} />
-            </button>
-          </div>
-        </div>
-      </div>
+      <OrderMenu
+        restaurant={restaurant}
+        browseOnly
+        onContinue={() => setStep("select_table")}
+      />
     );
   }
 
@@ -172,8 +132,8 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
         <div>
           <div className="flex items-center justify-between">
             <button
-              onClick={() => setStep("splash")}
-              aria-label="Back to splash"
+              onClick={() => setStep("browse")}
+              aria-label="Back to menu"
               className="flex size-9 items-center justify-center rounded-xl bg-stone-200/70 text-stone-800 hover:bg-stone-300 transition-all active:scale-95"
             >
               <ArrowLeft size={18} strokeWidth={2.5} />

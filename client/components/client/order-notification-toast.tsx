@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n } from "@/lib/i18n";
 import type { TableSummary } from "@/lib/order-api";
 import { formatPrice } from "@/lib/order-api";
 import {
@@ -36,6 +37,7 @@ export default function OrderNotificationToast({
   onViewOrder?: (tableNumber: number, orderId?: string) => void;
 }) {
   const { api, user } = useAuth();
+  const { t } = useI18n();
   const [alerts, setAlerts] = useState<NewOrderAlert[]>([]);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const knownOrderIds = useRef<Set<string>>(new Set());
@@ -167,21 +169,25 @@ export default function OrderNotificationToast({
               <div>
                 <div className="flex items-center gap-1.5">
                   <h4 className="font-extrabold text-sm text-foreground tracking-tight">
-                    New Order Received!
+                    {t("New Order Received!")}
                   </h4>
                   <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.2 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
-                    Table {alert.tableNumber}
+                    {t("Table {num}", { num: alert.tableNumber })}
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Round #{alert.orderNumber} • {alert.itemsCount} items •{" "}
+                  {t("Round #{n} • {count} items •", {
+                    n: alert.orderNumber,
+                    count: alert.itemsCount,
+                  })}{" "}
                   <span className="font-bold text-foreground">
                     {formatPrice(alert.totalAmount)}
                   </span>
                 </p>
                 {alert.customerName && (
                   <p className="text-[11px] text-muted-foreground mt-0.5">
-                    Guest: <span className="font-medium text-foreground">{alert.customerName}</span>
+                    {t("Guest:")}{" "}
+                    <span className="font-medium text-foreground">{alert.customerName}</span>
                   </p>
                 )}
               </div>
@@ -189,7 +195,7 @@ export default function OrderNotificationToast({
             <button
               onClick={() => dismissAlert(alert.id)}
               className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-              title="Dismiss"
+              title={t("Dismiss")}
             >
               <X size={15} />
             </button>
@@ -200,17 +206,17 @@ export default function OrderNotificationToast({
               type="button"
               onClick={() => setSoundEnabled(!soundEnabled)}
               className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
-              title={soundEnabled ? "Mute notification sound" : "Enable notification sound"}
+              title={soundEnabled ? t("Mute notification sound") : t("Enable notification sound")}
             >
               {soundEnabled ? (
                 <>
                   <Volume2 size={14} className="text-emerald-600" />
-                  <span>Sound on</span>
+                  <span>{t("Sound on")}</span>
                 </>
               ) : (
                 <>
                   <VolumeX size={14} className="text-rose-500" />
-                  <span>Sound muted</span>
+                  <span>{t("Sound muted")}</span>
                 </>
               )}
             </button>
@@ -225,7 +231,7 @@ export default function OrderNotificationToast({
               }}
               className="flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 active:scale-95 transition-all"
             >
-              <span>View Order</span>
+              <span>{t("View Order")}</span>
               <ChevronRight size={14} />
             </button>
           </div>

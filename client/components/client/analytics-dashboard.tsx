@@ -33,6 +33,7 @@ import { useAuth } from "@/lib/auth-context";
 import type { OrderType, TableSummary } from "@/lib/order-api";
 import { formatPrice, ORDER_TYPES, ORDER_TYPE_LABEL } from "@/lib/order-api";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 type TimeRange = "DAILY" | "WEEKLY" | "MONTHLY";
 type TypeFilter = "ALL" | OrderType;
@@ -101,6 +102,7 @@ function ChartTooltip({
 }
 
 export default function AnalyticsDashboard() {
+  const { t } = useI18n();
   const { api } = useAuth();
   const [tables, setTables] = useState<TableSummary[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -114,7 +116,7 @@ export default function AnalyticsDashboard() {
       setTables(data.tables);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load analytics");
+      setError(err instanceof Error ? err.message : t("Failed to load analytics"));
     } finally {
       setLoading(false);
     }
@@ -318,14 +320,14 @@ export default function AnalyticsDashboard() {
     return [typeFilter];
   }, [typeFilter]);
 
-  const selectedTypeLabel = typeFilter === "ALL" ? "All Channels" : ORDER_TYPE_LABEL[typeFilter];
+  const selectedTypeLabel = typeFilter === "ALL" ? t("All Channels") : t(ORDER_TYPE_LABEL[typeFilter]);
 
   if (loading && !tables) {
     return (
       <div className="flex min-h-[400px] flex-col items-center justify-center gap-3">
         <Loader2 className="size-8 animate-spin text-emerald-600" />
         <p className="text-sm font-medium text-muted-foreground">
-          Loading real-time analytics...
+          {t("Loading real-time analytics...")}
         </p>
       </div>
     );
@@ -337,11 +339,11 @@ export default function AnalyticsDashboard() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-            <span>Analytics & Insights</span>
+            <span>{t("Analytics & Insights")}</span>
             <span className="flex size-2 rounded-full bg-emerald-500 animate-pulse" />
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Dine In · Parcel · Delivery — channel performance and sales intelligence
+            {t("Dine In · Parcel · Delivery — channel performance and sales intelligence")}
           </p>
         </div>
 
@@ -359,7 +361,7 @@ export default function AnalyticsDashboard() {
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {range === "DAILY" ? "Daily" : range === "WEEKLY" ? "Weekly" : "Monthly"}
+                {t(range === "DAILY" ? "Daily" : range === "WEEKLY" ? "Weekly" : "Monthly")}
               </button>
             ))}
           </div>
@@ -401,7 +403,7 @@ export default function AnalyticsDashboard() {
               )}
             >
               <Icon size={14} />
-              <span>{ft === "ALL" ? "All Channels" : ORDER_TYPE_LABEL[ft]}</span>
+              <span>{ft === "ALL" ? t("All Channels") : t(ORDER_TYPE_LABEL[ft])}</span>
               <span
                 className={cn(
                   "flex size-5 items-center justify-center rounded-full text-[10px] font-extrabold",
@@ -420,7 +422,7 @@ export default function AnalyticsDashboard() {
         <div className="rounded-2xl border border-border/80 bg-background p-5 shadow-xs transition-all hover:shadow-md">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              {timeRange === "DAILY" ? "Today's Sales" : timeRange === "WEEKLY" ? "Weekly Sales" : "Monthly Sales"}
+              {t(timeRange === "DAILY" ? "Today's Sales" : timeRange === "WEEKLY" ? "Weekly Sales" : "Monthly Sales")}
             </span>
             <div className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
               <DollarSign size={18} />
@@ -433,10 +435,10 @@ export default function AnalyticsDashboard() {
             <div className="mt-1.5 flex items-center gap-1.5 text-xs">
               <span className="inline-flex items-center text-emerald-600 font-semibold">
                 <ArrowUpRight size={14} className="mr-0.5" />
-                Live
+                {t("Live")}
               </span>
               <span className="text-muted-foreground">
-                ({formatPrice(visiblePaidRevenue)} collected)
+                {t("({paid} collected)", { paid: formatPrice(visiblePaidRevenue) })}
               </span>
             </div>
           </div>
@@ -445,7 +447,7 @@ export default function AnalyticsDashboard() {
         <div className="rounded-2xl border border-border/80 bg-background p-5 shadow-xs transition-all hover:shadow-md">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Orders Placed
+              {t("Orders Placed")}
             </span>
             <div className="flex size-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
               <ShoppingBag size={18} />
@@ -456,7 +458,7 @@ export default function AnalyticsDashboard() {
               {totalOrdersCount}
             </h3>
             <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span>Across {visibleSessions.length} sessions · {selectedTypeLabel}</span>
+              <span>{t("Across {count} sessions · {channel}", { count: visibleSessions.length, channel: selectedTypeLabel })}</span>
             </div>
           </div>
         </div>
@@ -464,7 +466,7 @@ export default function AnalyticsDashboard() {
         <div className="rounded-2xl border border-border/80 bg-background p-5 shadow-xs transition-all hover:shadow-md">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Avg Order Value
+              {t("Avg Order Value")}
             </span>
             <div className="flex size-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
               <TrendingUp size={18} />
@@ -475,7 +477,7 @@ export default function AnalyticsDashboard() {
               {formatPrice(avgOrderValue)}
             </h3>
             <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span>Per {typeFilter === "DINE_IN" ? "table session" : "order"}</span>
+              <span>{t(typeFilter === "DINE_IN" ? "Per table session" : "Per order")}</span>
             </div>
           </div>
         </div>
@@ -483,7 +485,7 @@ export default function AnalyticsDashboard() {
         <div className="rounded-2xl border border-border/80 bg-background p-5 shadow-xs transition-all hover:shadow-md">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              {typeFilter === "DINE_IN" || typeFilter === "ALL" ? "Active Tables" : "Open Orders"}
+              {t(typeFilter === "DINE_IN" || typeFilter === "ALL" ? "Active Tables" : "Open Orders")}
             </span>
             <div className="flex size-9 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
               <Users size={18} />
@@ -496,7 +498,7 @@ export default function AnalyticsDashboard() {
             <div className="mt-1.5 flex items-center gap-1.5 text-xs">
               <span className="inline-flex size-2 rounded-full bg-emerald-500 animate-ping" />
               <span className="text-emerald-600 font-semibold">
-                {typeFilter === "DINE_IN" || typeFilter === "ALL" ? "Currently seated" : "In progress"}
+                {t(typeFilter === "DINE_IN" || typeFilter === "ALL" ? "Currently seated" : "In progress")}
               </span>
             </div>
           </div>
@@ -509,11 +511,11 @@ export default function AnalyticsDashboard() {
         <div className="rounded-2xl border border-border/80 bg-background p-6 shadow-xs">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-bold text-foreground">Revenue Split</h3>
-              <p className="text-xs text-muted-foreground">Share by sales channel</p>
+              <h3 className="text-base font-bold text-foreground">{t("Revenue Split")}</h3>
+              <p className="text-xs text-muted-foreground">{t("Share by sales channel")}</p>
             </div>
             <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-1 rounded-lg">
-              {timeRange}
+              {t(timeRange)}
             </span>
           </div>
 
@@ -521,7 +523,7 @@ export default function AnalyticsDashboard() {
             <div className="flex flex-col items-center justify-center py-14 text-center">
               <Clock className="size-10 text-muted-foreground/40 mb-2" />
               <p className="text-xs font-semibold text-muted-foreground">
-                No sales recorded in this period yet
+                {t("No sales recorded in this period yet")}
               </p>
             </div>
           ) : (
@@ -547,7 +549,7 @@ export default function AnalyticsDashboard() {
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Total
+                    {t("Total")}
                   </span>
                   <span className="text-lg font-extrabold text-foreground">
                     {formatPrice(totalRevenue)}
@@ -555,16 +557,16 @@ export default function AnalyticsDashboard() {
                 </div>
               </div>
               <div className="mt-4 space-y-2">
-                {ORDER_TYPES.map((t) => {
-                  const Icon = TYPE_ICONS[t];
-                  const stat = typeStats[t];
+                {ORDER_TYPES.map((type) => {
+                  const Icon = TYPE_ICONS[type];
+                  const stat = typeStats[type];
                   const share = totalRevenue > 0 ? (stat.revenue / totalRevenue) * 100 : 0;
                   return (
-                    <div key={t} className="flex items-center justify-between text-xs">
+                    <div key={type} className="flex items-center justify-between text-xs">
                       <span className="flex items-center gap-2 font-semibold text-foreground">
-                        <span className="size-2.5 rounded-full" style={{ background: TYPE_COLORS[t] }} />
+                        <span className="size-2.5 rounded-full" style={{ background: TYPE_COLORS[type] }} />
                         <Icon size={13} className="text-muted-foreground" />
-                        {ORDER_TYPE_LABEL[t]}
+                        {t(ORDER_TYPE_LABEL[type])}
                       </span>
                       <span className="text-muted-foreground font-medium">
                         {formatPrice(stat.revenue)}{" "}
@@ -580,52 +582,52 @@ export default function AnalyticsDashboard() {
 
         {/* Per-type KPI cards (Dine In / Parcel / Delivery) */}
         <div className="grid grid-cols-1 gap-4 lg:col-span-2 sm:grid-cols-3 lg:grid-cols-3">
-          {ORDER_TYPES.map((t) => {
-            const stat = typeStats[t];
+          {ORDER_TYPES.map((type) => {
+            const stat = typeStats[type];
             const share = totalRevenue > 0 ? (stat.revenue / totalRevenue) * 100 : 0;
             const avg = stat.sessions > 0 ? stat.revenue / stat.sessions : 0;
-            const Icon = TYPE_ICONS[t];
+            const Icon = TYPE_ICONS[type];
             return (
               <div
-                key={t}
+                key={type}
                 className={cn(
                   "rounded-2xl border p-4 shadow-xs transition-all hover:shadow-md",
-                  typeFilter === t ? "border-emerald-500 ring-1 ring-emerald-500" : "border-border/80"
+                  typeFilter === type ? "border-emerald-500 ring-1 ring-emerald-500" : "border-border/80"
                 )}
-                style={{ background: `${TYPE_COLORS[t]}0d` }}
+                style={{ background: `${TYPE_COLORS[type]}0d` }}
               >
                 <div className="flex items-center justify-between">
                   <div
                     className="flex size-9 items-center justify-center rounded-xl text-white"
-                    style={{ background: TYPE_COLORS[t] }}
+                    style={{ background: TYPE_COLORS[type] }}
                   >
                     <Icon size={16} />
                   </div>
-                  <span className="text-xs font-extrabold" style={{ color: TYPE_COLORS[t] }}>
+                  <span className="text-xs font-extrabold" style={{ color: TYPE_COLORS[type] }}>
                     {share.toFixed(1)}%
                   </span>
                 </div>
                 <h3 className="mt-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                  {ORDER_TYPE_LABEL[t]}
+                  {t(ORDER_TYPE_LABEL[type])}
                 </h3>
                 <div className="mt-1 text-lg font-extrabold tracking-tight text-foreground">
                   {formatPrice(stat.revenue)}
                 </div>
                 <div className="mt-2 space-y-1 text-[11px] text-muted-foreground">
                   <p className="flex items-center justify-between">
-                    <span>Orders</span>
+                    <span>{t("Orders")}</span>
                     <span className="font-bold text-foreground">{stat.orders}</span>
                   </p>
                   <p className="flex items-center justify-between">
-                    <span>Avg value</span>
+                    <span>{t("Avg value")}</span>
                     <span className="font-bold text-foreground">{formatPrice(avg)}</span>
                   </p>
                   <p className="flex items-center justify-between">
-                    <span>Sessions</span>
+                    <span>{t("Sessions")}</span>
                     <span className="font-bold text-foreground">{stat.sessions}</span>
                   </p>
                   <p className="flex items-center justify-between">
-                    <span>Collected</span>
+                    <span>{t("Collected")}</span>
                     <span className="font-bold text-emerald-600">{formatPrice(stat.paid)}</span>
                   </p>
                 </div>
@@ -641,20 +643,20 @@ export default function AnalyticsDashboard() {
         <div className="rounded-2xl border border-border/80 bg-background p-6 shadow-xs lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
             <div>
-              <h3 className="text-base font-bold text-foreground">Revenue Trend by Order Type</h3>
+              <h3 className="text-base font-bold text-foreground">{t("Revenue Trend by Order Type")}</h3>
               <p className="text-xs text-muted-foreground">
                 {timeRange === "DAILY"
-                  ? "Sales by time period today"
+                  ? t("Sales by time period today")
                   : timeRange === "WEEKLY"
-                  ? "Sales across the last 7 days"
-                  : "Sales over the last 4 weeks"}
+                  ? t("Sales across the last 7 days")
+                  : t("Sales over the last 4 weeks")}
               </p>
             </div>
             <div className="flex items-center gap-3">
-              {activeTypeKeys.map((t) => (
-                <span key={t} className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                  <span className="size-2.5 rounded-full" style={{ background: TYPE_COLORS[t] }} />
-                  {ORDER_TYPE_LABEL[t]}
+              {activeTypeKeys.map((type) => (
+                <span key={type} className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                  <span className="size-2.5 rounded-full" style={{ background: TYPE_COLORS[type] }} />
+                  {t(ORDER_TYPE_LABEL[type])}
                 </span>
               ))}
             </div>
@@ -693,8 +695,8 @@ export default function AnalyticsDashboard() {
           </div>
 
           <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground px-2">
-            <span>Peak performance tracked automatically</span>
-            <span className="font-bold text-foreground">Total: {formatPrice(visibleRevenue)}</span>
+            <span>{t("Peak performance tracked automatically")}</span>
+            <span className="font-bold text-foreground">{t("Total: {total}", { total: formatPrice(visibleRevenue) })}</span>
           </div>
         </div>
 
@@ -704,10 +706,10 @@ export default function AnalyticsDashboard() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Flame size={18} className="text-amber-500" />
-                <h3 className="text-base font-bold text-foreground">Top Dishes</h3>
+                <h3 className="text-base font-bold text-foreground">{t("Top Dishes")}</h3>
               </div>
               <span className="text-[11px] font-semibold text-muted-foreground">
-                {selectedTypeLabel} · By Volume
+                {t("{channel} · By Volume", { channel: selectedTypeLabel })}
               </span>
             </div>
 
@@ -715,7 +717,7 @@ export default function AnalyticsDashboard() {
               <div className="flex flex-col items-center justify-center py-10 text-center">
                 <ChefHat className="size-10 text-muted-foreground/40 mb-2" />
                 <p className="text-xs font-semibold text-muted-foreground">
-                  No orders recorded in this period yet
+                  {t("No orders recorded in this period yet")}
                 </p>
               </div>
             ) : (
@@ -745,7 +747,7 @@ export default function AnalyticsDashboard() {
                         </span>
                         <div className="flex items-center gap-2">
                           <span className="font-extrabold text-foreground">
-                            {dish.quantity} sold
+                            {t("{qty} sold", { qty: dish.quantity })}
                           </span>
                           <span className="text-muted-foreground font-medium">
                             ({formatPrice(dish.revenue)})
@@ -766,7 +768,7 @@ export default function AnalyticsDashboard() {
           </div>
 
           <div className="mt-4 pt-3 border-t border-border/80 text-[11px] text-muted-foreground text-center">
-            Updated automatically with every live kitchen ticket
+            {t("Updated automatically with every live kitchen ticket")}
           </div>
         </div>
       </div>
@@ -774,43 +776,43 @@ export default function AnalyticsDashboard() {
       {/* Recent Sessions Activity */}
       <div className="rounded-2xl border border-border/80 bg-background p-6 shadow-xs">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-base font-bold text-foreground">Recent Sessions</h3>
-          <span className="text-xs text-muted-foreground">{selectedTypeLabel} · Latest activity</span>
+          <h3 className="text-base font-bold text-foreground">{t("Recent Sessions")}</h3>
+          <span className="text-xs text-muted-foreground">{t("{channel} · Latest activity", { channel: selectedTypeLabel })}</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-border/80 text-muted-foreground">
-                <th className="pb-3 font-semibold">Type</th>
-                <th className="pb-3 font-semibold">Table</th>
-                <th className="pb-3 font-semibold">Customer</th>
-                <th className="pb-3 font-semibold">Status</th>
-                <th className="pb-3 font-semibold">Orders</th>
-                <th className="pb-3 font-semibold">Total Amount</th>
-                <th className="pb-3 font-semibold">Payment</th>
-                <th className="pb-3 font-semibold">Time</th>
+                <th className="pb-3 font-semibold">{t("Type")}</th>
+                <th className="pb-3 font-semibold">{t("Table")}</th>
+                <th className="pb-3 font-semibold">{t("Customer")}</th>
+                <th className="pb-3 font-semibold">{t("Status")}</th>
+                <th className="pb-3 font-semibold">{t("Orders")}</th>
+                <th className="pb-3 font-semibold">{t("Total Amount")}</th>
+                <th className="pb-3 font-semibold">{t("Payment")}</th>
+                <th className="pb-3 font-semibold">{t("Time")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60 font-medium">
               {visibleSessions.slice(0, 6).map((s) => {
-                const t = safeType(s);
-                const Icon = TYPE_ICONS[t];
+                const type = safeType(s);
+                const Icon = TYPE_ICONS[type];
                 return (
                   <tr key={s.id} className="hover:bg-muted/30 transition-colors">
                     <td className="py-3">
                       <span
                         className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold text-white"
-                        style={{ background: TYPE_COLORS[t] }}
+                        style={{ background: TYPE_COLORS[type] }}
                       >
                         <Icon size={11} />
-                        {ORDER_TYPE_LABEL[t]}
+                        {t(ORDER_TYPE_LABEL[type])}
                       </span>
                     </td>
                     <td className="py-3 font-bold text-foreground">
-                      {t === "DINE_IN" ? `Table ${s.tableNumber}` : `Slip #${s.tableNumber}`}
+                      {type === "DINE_IN" ? t("Table {num}", { num: s.tableNumber }) : t("Slip #{num}", { num: s.tableNumber })}
                     </td>
-                    <td className="py-3 text-muted-foreground">{s.customerName || "Walk-in Guest"}</td>
+                    <td className="py-3 text-muted-foreground">{s.customerName || t("Walk-in Guest")}</td>
                     <td className="py-3">
                       <span
                         className={cn(
@@ -820,10 +822,10 @@ export default function AnalyticsDashboard() {
                             : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                         )}
                       >
-                        {s.status}
+                        {t(s.status)}
                       </span>
                     </td>
-                    <td className="py-3">{s.orderCount} rounds</td>
+                    <td className="py-3">{t("{count} rounds", { count: s.orderCount })}</td>
                     <td className="py-3 font-extrabold text-foreground">{formatPrice(s.billTotal)}</td>
                     <td className="py-3">
                       <span
@@ -834,7 +836,7 @@ export default function AnalyticsDashboard() {
                             : "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
                         )}
                       >
-                        {s.paymentReceived ? "PAID" : "UNPAID"}
+                        {t(s.paymentReceived ? "PAID" : "UNPAID")}
                       </span>
                     </td>
                     <td className="py-3 text-muted-foreground">
@@ -846,7 +848,7 @@ export default function AnalyticsDashboard() {
               {visibleSessions.length === 0 && (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-muted-foreground">
-                    No sessions found for the selected period.
+                    {t("No sessions found for the selected period.")}
                   </td>
                 </tr>
               )}

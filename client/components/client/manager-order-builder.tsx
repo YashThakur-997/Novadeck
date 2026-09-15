@@ -22,6 +22,7 @@ import {
   type OrderStatus,
   type OrderType,
 } from "@/lib/order-api";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface MenuItem {
@@ -53,6 +54,7 @@ export default function ManagerOrderBuilder({
   onPlaced?: () => void;
 }) {
   const { api } = useAuth();
+  const { t } = useI18n();
 
   const [items, setItems] = useState<MenuItem[]>([]);
   const [tableCount, setTableCount] = useState(20);
@@ -184,7 +186,7 @@ export default function ManagerOrderBuilder({
       setCart({});
       onPlaced?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not place the order");
+      setError(err instanceof Error ? err.message : t("Could not place the order"));
     } finally {
       setBusy(false);
     }
@@ -203,10 +205,10 @@ export default function ManagerOrderBuilder({
             </div>
             <div>
               <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
-                New Order (for Guest)
+                {t("New Order (for Guest)")}
               </h2>
               <p className="text-xs text-slate-500">
-                Place an order on behalf of a customer — a session is opened automatically if the table is free.
+                {t("Place an order on behalf of a customer — a session is opened automatically if the table is free.")}
               </p>
             </div>
           </div>
@@ -224,10 +226,12 @@ export default function ManagerOrderBuilder({
             <div className="flex size-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
               <CheckCircle2 size={32} />
             </div>
-            <h3 className="text-xl font-extrabold text-slate-900">Order Placed!</h3>
+            <h3 className="text-xl font-extrabold text-slate-900">{t("Order Placed!")}</h3>
             <p className="text-sm text-slate-500 max-w-sm">
-              Order {"#"}
-              {done.orderNumber} has been sent to the kitchen for Table {selectedTable}. Bill:{" "}
+              {t("Order #{id} has been sent to the kitchen for Table {table}. Bill:", {
+                id: done.orderNumber,
+                table: selectedTable ?? "",
+              })}{" "}
               <span className="font-bold text-slate-800">{formatPrice(done.billTotal)}</span>
             </p>
             <div className="mt-2 flex gap-2">
@@ -239,14 +243,14 @@ export default function ManagerOrderBuilder({
                 }}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors"
               >
-                Place Another Order
+                {t("Place Another Order")}
               </button>
               <button
                 type="button"
                 onClick={onClose}
                 className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition-colors"
               >
-                Done
+                {t("Done")}
               </button>
             </div>
           </div>
@@ -263,14 +267,14 @@ export default function ManagerOrderBuilder({
               {loading ? (
                 <div className="flex items-center justify-center gap-2 py-16 text-xs text-slate-500">
                   <Loader2 size={18} className="animate-spin text-emerald-600" />
-                  Loading menu…
+                  {t("Loading menu…")}
                 </div>
               ) : (
                 <>
                   {/* Table picker */}
                   <div>
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-2">
-                      Serving Table
+                      {t("Serving Table")}
                     </label>
                     <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
                       {Array.from({ length: tableCount }, (_, i) => i + 1).map((num) => (
@@ -297,7 +301,7 @@ export default function ManagerOrderBuilder({
                                   : "bg-amber-400 text-white"
                               )}
                             >
-                              OPEN
+                              {t("OPEN")}
                             </span>
                           )}
                         </button>
@@ -305,10 +309,10 @@ export default function ManagerOrderBuilder({
                     </div>
                     <p className="mt-2 text-[11px] text-slate-400 font-medium">
                       {hasOpenSession
-                        ? `Table ${selectedTable} has an active session — this order will be added to it.`
+                        ? t("Table {num} has an active session — this order will be added to it.", { num: selectedTable })
                         : selectedTable
-                          ? `Table ${selectedTable} is free — a session will be opened automatically.`
-                          : "Pick a table to start."}
+                          ? t("Table {num} is free — a session will be opened automatically.", { num: selectedTable })
+                          : t("Pick a table to start.")}
                     </p>
                   </div>
 
@@ -317,7 +321,7 @@ export default function ManagerOrderBuilder({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="text-xs font-bold text-slate-600 block mb-1">
-                          Guest Name (Optional)
+                          {t("Guest Name (Optional)")}
                         </label>
                         <input
                           type="text"
@@ -329,7 +333,7 @@ export default function ManagerOrderBuilder({
                       </div>
                       <div>
                         <label className="text-xs font-bold text-slate-600 block mb-1">
-                          WhatsApp / Phone (Optional)
+                          {t("WhatsApp / Phone (Optional)")}
                         </label>
                         <input
                           type="tel"
@@ -345,13 +349,14 @@ export default function ManagerOrderBuilder({
                   {/* Order type */}
                   <div>
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-2">
-                      Order Type
+                      {t("Order Type")}
                     </label>
                     {openSessionType ? (
                       <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-700">
-                        Table {selectedTable} already has an active{" "}
-                        {ORDER_TYPE_LABEL[openSessionType as OrderType] ?? openSessionType} session — new orders will
-                        follow it.
+                        {t("Table {num} already has an active {type} session — new orders will follow it.", {
+                          num: selectedTable ?? "",
+                          type: t(ORDER_TYPE_LABEL[openSessionType as OrderType] ?? openSessionType),
+                        })}
                       </p>
                     ) : (
                       <div className="grid grid-cols-3 gap-2">
@@ -367,7 +372,7 @@ export default function ManagerOrderBuilder({
                                 : "border-slate-200 bg-white text-slate-600 hover:border-emerald-500"
                             )}
                           >
-                            {ORDER_TYPE_LABEL[type]}
+                            {t(ORDER_TYPE_LABEL[type])}
                           </button>
                         ))}
                       </div>
@@ -398,7 +403,7 @@ export default function ManagerOrderBuilder({
                               : "border-slate-200 bg-white text-slate-600 hover:border-emerald-500"
                           )}
                         >
-                          All
+                          {t("All")}
                         </button>
                         {categories.map((c) => (
                           <button
@@ -473,7 +478,7 @@ export default function ManagerOrderBuilder({
                     })}
                     {filteredItems.length === 0 && (
                       <p className="col-span-full py-10 text-center text-xs text-slate-400">
-                        No menu items match your search.
+                        {t("No menu items match your search.")}
                       </p>
                     )}
                   </div>
@@ -487,7 +492,7 @@ export default function ManagerOrderBuilder({
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                     <ShoppingBag size={14} className="text-emerald-600" />
-                    Cart ({cartCount})
+                    {t("Cart ({count})", { count: cartCount })}
                   </h3>
                   {cartCount > 0 && (
                     <button
@@ -495,7 +500,7 @@ export default function ManagerOrderBuilder({
                       onClick={() => setCart({})}
                       className="text-[11px] font-bold text-rose-500 hover:text-rose-600"
                     >
-                      Clear
+                      {t("Clear")}
                     </button>
                   )}
                 </div>
@@ -503,7 +508,7 @@ export default function ManagerOrderBuilder({
                 {cartRows.length === 0 ? (
                   <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-[11px] text-slate-400">
                     <Armchair size={22} className="mx-auto mb-1.5 text-slate-300" />
-                    No items added yet.
+                    {t("No items added yet.")}
                   </p>
                 ) : (
                   <ul className="space-y-2">
@@ -534,15 +539,15 @@ export default function ManagerOrderBuilder({
 
                 <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-1.5">
                   <div className="flex justify-between text-slate-600">
-                    <span>Items Subtotal</span>
+                    <span>{t("Items Subtotal")}</span>
                     <span className="font-semibold text-slate-900">{formatPrice(breakdown.subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-slate-600">
-                    <span>Restaurant GST (5%)</span>
+                    <span>{t("Restaurant GST (5%)")}</span>
                     <span className="font-semibold text-slate-900">{formatPrice(breakdown.taxAmount)}</span>
                   </div>
                   <div className="flex justify-between items-baseline border-t border-slate-100 pt-1.5">
-                    <span className="font-bold text-slate-900">Total</span>
+                    <span className="font-bold text-slate-900">{t("Total")}</span>
                     <span className="text-lg font-extrabold text-slate-900">{formatPrice(breakdown.total)}</span>
                   </div>
                 </div>
@@ -551,7 +556,7 @@ export default function ManagerOrderBuilder({
               <div className="border-t border-slate-100 p-4 space-y-3 bg-white">
                 <div>
                   <label className="text-xs font-bold text-slate-600 block mb-1">
-                    Kitchen Notes (Optional)
+                    {t("Kitchen Notes (Optional)")}
                   </label>
                   <input
                     type="text"
@@ -563,7 +568,7 @@ export default function ManagerOrderBuilder({
                 </div>
                 <div>
                   <label className="text-xs font-bold text-slate-600 block mb-1">
-                    Starting Status
+                    {t("Starting Status")}
                   </label>
                   <select
                     value={status}
@@ -572,7 +577,7 @@ export default function ManagerOrderBuilder({
                   >
                     {ORDER_STATUS_FLOW.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {t(s)}
                       </option>
                     ))}
                   </select>
@@ -586,12 +591,13 @@ export default function ManagerOrderBuilder({
                   {busy ? (
                     <>
                       <Loader2 size={15} className="animate-spin" />
-                      Placing order…
+                      {t("Placing order…")}
                     </>
                   ) : (
                     <>
                       <ClipboardList size={15} />
-                      Place Order{selectedTable ? ` · Table ${selectedTable}` : ""}
+                      {t("Place Order")}
+                      {selectedTable ? t(" · Table {num}", { num: selectedTable }) : ""}
                     </>
                   )}
                 </button>

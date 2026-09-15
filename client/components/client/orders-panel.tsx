@@ -23,6 +23,7 @@ import type { OrderStatus, OrderType, TableSummary } from "@/lib/order-api";
 import { formatPrice, ORDER_TYPE_LABEL } from "@/lib/order-api";
 import { playOrderNotificationSound } from "@/lib/order-sound";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 type OrdersTab = "LIVE" | "TODAY" | "HISTORY";
 
@@ -83,6 +84,7 @@ const STATUS_CONFIG: Record<
 };
 
 export default function OrdersPanel() {
+  const { t } = useI18n();
   const { api } = useAuth();
   const [activeTab, setActiveTab] = useState<OrdersTab>("LIVE");
   const [tables, setTables] = useState<TableSummary[] | null>(null);
@@ -109,7 +111,7 @@ export default function OrdersPanel() {
       setTables(data.tables);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load orders");
+      setError(err instanceof Error ? err.message : t("Failed to load orders"));
     } finally {
       setLoading(false);
     }
@@ -220,7 +222,7 @@ export default function OrdersPanel() {
         confirmTimersRef.current[orderId] = timer;
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to update order status");
+      alert(err instanceof Error ? err.message : t("Failed to update order status"));
     } finally {
       setUpdatingOrderId(null);
     }
@@ -247,16 +249,16 @@ export default function OrdersPanel() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-            <span>Kitchen & Floor Orders</span>
+            <span>{t("Kitchen & Floor Orders")}</span>
             {liveOrdersCount > 0 && (
               <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                 <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                {liveOrdersCount} Active
+                {t("{count} Active", { count: liveOrdersCount })}
               </span>
             )}
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Real-time kitchen order tickets (KOT) and order fulfillment
+            {t("Real-time kitchen order tickets (KOT) and order fulfillment")}
           </p>
         </div>
 
@@ -268,7 +270,7 @@ export default function OrdersPanel() {
             title="Test the order notification chime"
           >
             <Volume2 size={14} className="text-emerald-600" />
-            <span>Test Sound</span>
+            <span>{t("Test Sound")}</span>
           </button>
 
           <button
@@ -276,7 +278,7 @@ export default function OrdersPanel() {
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-background text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
           >
             <RefreshCw size={14} className={cn(loading && "animate-spin text-emerald-600")} />
-            <span>Sync Orders</span>
+            <span>{t("Sync Orders")}</span>
           </button>
         </div>
       </div>
@@ -295,7 +297,7 @@ export default function OrdersPanel() {
             )}
           >
             <Flame size={15} />
-            <span>Live Orders</span>
+            <span>{t("Live Orders")}</span>
             {liveOrdersCount > 0 && (
               <span
                 className={cn(
@@ -318,7 +320,7 @@ export default function OrdersPanel() {
             )}
           >
             <Clock size={15} />
-            <span>Today&apos;s Orders</span>
+            <span>{t("Today's Orders")}</span>
           </button>
 
           <button
@@ -331,7 +333,7 @@ export default function OrdersPanel() {
             )}
           >
             <History size={15} />
-            <span>Order History</span>
+            <span>{t("Order History")}</span>
           </button>
         </div>
 
@@ -353,11 +355,11 @@ export default function OrdersPanel() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="rounded-xl border border-border/80 bg-background px-3 py-1.5 text-xs font-medium text-foreground focus:border-emerald-500 focus:outline-none"
           >
-            <option value="ALL">All Statuses</option>
-            <option value="RECEIVED">Received</option>
-            <option value="CONFIRMED">Confirmed</option>
-            <option value="PREPARING">Preparing</option>
-            <option value="READY">Ready</option>
+            <option value="ALL">{t("All Statuses")}</option>
+            <option value="RECEIVED">{t("Received")}</option>
+            <option value="CONFIRMED">{t("Confirmed")}</option>
+            <option value="PREPARING">{t("Preparing")}</option>
+            <option value="READY">{t("Ready")}</option>
           </select>
         </div>
       </div>
@@ -370,11 +372,11 @@ export default function OrdersPanel() {
       ) : filteredOrders.length === 0 ? (
         <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-border p-8 text-center">
           <ShoppingBag className="size-12 text-muted-foreground/30 mb-3" />
-          <h3 className="text-sm font-bold text-foreground">No orders match your filter</h3>
+          <h3 className="text-sm font-bold text-foreground">{t("No orders match your filter")}</h3>
           <p className="text-xs text-muted-foreground mt-1 max-w-sm">
             {activeTab === "LIVE"
-              ? "All active kitchen orders have been served or no tables are currently ordering."
-              : "No orders found for the selected criteria."}
+              ? t("All active kitchen orders have been served or no tables are currently ordering.")
+              : t("No orders found for the selected criteria.")}
           </p>
         </div>
       ) : (
@@ -399,7 +401,7 @@ export default function OrdersPanel() {
                       <div>
                         <div className="flex items-center gap-2">
                           <h4 className="font-bold text-sm text-foreground">
-                            Round #{order.orderNumber}
+                            {t("Round #{id}", { id: order.orderNumber })}
                           </h4>
                           <span
                             className={cn(
@@ -409,14 +411,14 @@ export default function OrdersPanel() {
                               statusStyle.border
                             )}
                           >
-                            {statusStyle.label}
+                            {t(statusStyle.label)}
                           </span>
                           <span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-50 dark:bg-muted px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-400">
-                            {ORDER_TYPE_LABEL[order.orderType]}
+                            {t(ORDER_TYPE_LABEL[order.orderType] ?? "Dine In")}
                           </span>
                         </div>
                         <p className="text-[11px] text-muted-foreground">
-                          {order.customerName || "Guest"} •{" "}
+                          {order.customerName || t("Guest")} •{" "}
                           {new Date(order.createdAt).toLocaleTimeString([], {
                             hour: "2-digit",
                             minute: "2-digit",
@@ -434,7 +436,7 @@ export default function OrdersPanel() {
                   {order.note && (
                     <div className="mt-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 p-2.5 text-xs text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50">
                       <p className="font-bold text-[10px] uppercase tracking-wide">
-                        Special Instructions:
+                        {t("Special Instructions:")}
                       </p>
                       <p className="mt-0.5 italic">&quot;{order.note}&quot;</p>
                     </div>
@@ -466,7 +468,7 @@ export default function OrdersPanel() {
                 {/* Card Action Buttons */}
                 <div className="mt-5 border-t border-border/60 pt-3 flex items-center justify-between">
                   <span className="text-[10px] text-muted-foreground">
-                    {order.items.reduce((s, i) => s + i.quantity, 0)} items total
+                    {t("{count} items total", { count: order.items.reduce((s, i) => s + i.quantity, 0) })}
                   </span>
 
                   {nextStatus ? (
@@ -492,13 +494,13 @@ export default function OrdersPanel() {
                         <Sparkles size={13} />
                       )}
                       <span>
-                        Mark {STATUS_CONFIG[nextStatus]?.label || nextStatus}
+                        {t("Mark {status}", { status: t(STATUS_CONFIG[nextStatus]?.label || nextStatus) })}
                       </span>
                     </button>
                   ) : (
                     <span className="flex items-center gap-1 text-xs font-bold text-emerald-600">
                       <CheckCircle2 size={14} />
-                      <span>Completed</span>
+                      <span>{t("Completed")}</span>
                     </span>
                   )}
                 </div>

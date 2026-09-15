@@ -18,6 +18,7 @@ import MenuManager from "./menu-manager";
 import SettingsForm from "./settings-form";
 import OrderNotificationToast from "./order-notification-toast";
 import WaiterCallToast from "./waiter-call-toast";
+import { LanguageProvider } from "@/lib/i18n";
 
 type Tab =
   | "tables"
@@ -27,7 +28,7 @@ type Tab =
   | "payments"
   | "settings";
 
-export default function ClientDashboard() {
+function ClientDashboard() {
   const [active, setActive] = useState<Tab>("tables");
 
   return (
@@ -74,5 +75,13 @@ export default function ClientDashboard() {
         }}
       />
     </>
+  );
+}
+
+export default function ClientDashboardWithI18n() {
+  return (
+    <LanguageProvider>
+      <ClientDashboard />
+    </LanguageProvider>
   );
 }

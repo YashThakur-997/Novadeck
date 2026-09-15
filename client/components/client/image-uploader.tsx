@@ -4,6 +4,7 @@ import { useRef, useState, type ChangeEvent } from "react"
 import Image from "next/image"
 import { ImagePlus, Loader2, Trash2 } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
+import { useI18n } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 
 interface SignatureResponse {
@@ -21,6 +22,7 @@ interface ImageUploaderProps {
 
 export default function ImageUploader({ value, onChange }: ImageUploaderProps) {
   const { api } = useAuth()
+  const { t } = useI18n()
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -48,11 +50,11 @@ export default function ImageUploader({ value, onChange }: ImageUploaderProps) {
       )
       const data = await res.json().catch(() => null)
       if (!res.ok) {
-        throw new Error(data?.error?.message ?? "Upload failed")
+        throw new Error(data?.error?.message ?? t("Upload failed"))
       }
       onChange(data.secure_url as string)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed")
+      setError(err instanceof Error ? err.message : t("Upload failed"))
     } finally {
       setUploading(false)
       if (inputRef.current) inputRef.current.value = ""
@@ -65,7 +67,7 @@ export default function ImageUploader({ value, onChange }: ImageUploaderProps) {
         {value ? (
           <Image
             src={value}
-            alt="Preview"
+            alt={t("Preview")}
             width={56}
             height={56}
             unoptimized
@@ -92,7 +94,7 @@ export default function ImageUploader({ value, onChange }: ImageUploaderProps) {
             onClick={() => inputRef.current?.click()}
           >
             {uploading && <Loader2 size={14} className="animate-spin" />}
-            {value ? "Replace image" : "Upload image"}
+            {value ? t("Replace image") : t("Upload image")}
           </Button>
           {value && (
             <Button
@@ -103,13 +105,13 @@ export default function ImageUploader({ value, onChange }: ImageUploaderProps) {
               onClick={() => onChange(null)}
             >
               <Trash2 size={14} />
-              Remove
+              {t("Remove")}
             </Button>
           )}
         </div>
       </div>
       {uploading && (
-        <p className="text-xs text-muted-foreground">Uploading…</p>
+        <p className="text-xs text-muted-foreground">{t("Uploading…")}</p>
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>

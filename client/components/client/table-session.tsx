@@ -46,6 +46,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import ManagerOrderBuilder from "./manager-order-builder";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLES: Record<OrderStatus, { bg: string; text: string; label: string }> = {
@@ -68,6 +69,7 @@ export default function TableSession({
   onClosed: () => void;
 }) {
   const { api } = useAuth();
+  const { t } = useI18n();
   const [session, setSession] = useState<TableSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -149,7 +151,7 @@ export default function TableSession({
       }
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load table");
+      setError(err instanceof Error ? err.message : t("Could not load table"));
     } finally {
       setLoading(false);
     }
@@ -186,7 +188,7 @@ export default function TableSession({
       setTargetTableNum(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not transfer table");
+      setError(err instanceof Error ? err.message : t("Could not transfer table"));
     } finally {
       setAction(null);
     }
@@ -204,7 +206,7 @@ export default function TableSession({
       });
       onClosed();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not release table");
+      setError(err instanceof Error ? err.message : t("Could not release table"));
       setAction(null);
     }
   };
@@ -228,7 +230,7 @@ export default function TableSession({
       setEditDetailsModalOpen(false);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save details");
+      setError(err instanceof Error ? err.message : t("Could not save details"));
     } finally {
       setAction(null);
     }
@@ -266,7 +268,7 @@ export default function TableSession({
         confirmTimersRef.current[orderId] = timer;
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update order");
+      setError(err instanceof Error ? err.message : t("Could not update order"));
     } finally {
       setAction(null);
     }
@@ -283,7 +285,7 @@ export default function TableSession({
       replaceOrder(data.order);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save note");
+      setError(err instanceof Error ? err.message : t("Could not save note"));
     } finally {
       setAction(null);
     }
@@ -306,7 +308,7 @@ export default function TableSession({
       setError(null);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not save customer details"
+        err instanceof Error ? err.message : t("Could not save customer details")
       );
     } finally {
       setAction(null);
@@ -339,7 +341,7 @@ export default function TableSession({
 
       setViewMode("COMPLETED");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not record payment");
+      setError(err instanceof Error ? err.message : t("Could not record payment"));
     } finally {
       setAction(null);
     }
@@ -375,7 +377,7 @@ export default function TableSession({
       URL.revokeObjectURL(url);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not download invoice");
+      setError(err instanceof Error ? err.message : t("Could not download invoice"));
     } finally {
       setAction(null);
     }
@@ -395,7 +397,7 @@ export default function TableSession({
       setCloseOpen(false);
       onClosed();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not close session");
+      setError(err instanceof Error ? err.message : t("Could not close session"));
       setAction(null);
     }
   };
@@ -404,7 +406,7 @@ export default function TableSession({
     return (
       <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 py-16 text-sm text-slate-500 bg-white">
         <Loader2 size={18} className="animate-spin text-emerald-600" />
-        Loading table session…
+        {t("Loading table session…")}
       </div>
     );
   }
@@ -413,10 +415,10 @@ export default function TableSession({
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
         <p className="text-sm text-slate-500">
-          {error ?? "This table session is no longer available."}
+          {error ?? t("This table session is no longer available.")}
         </p>
         <Button variant="outline" className="mt-4" onClick={onBack}>
-          Back to tables
+          {t("Back to tables")}
         </Button>
       </div>
     );
@@ -449,10 +451,10 @@ export default function TableSession({
             className="text-slate-600 hover:text-slate-900 -ml-2"
           >
             <ArrowLeft className="h-4 w-4 mr-1.5" />
-            Back to Table Bill
+            {t("Back to Table Bill")}
           </Button>
           <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-            Table {session.tableNumber}
+            {t("Table {num}", { num: session.tableNumber })}
           </span>
         </div>
 
@@ -462,16 +464,15 @@ export default function TableSession({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-xl font-bold text-slate-900">
-                  Order #{selectedOrder.id.slice(-4).toUpperCase()}
+                  {t("Order #{id}", { id: selectedOrder.id.slice(-4).toUpperCase() })}
                 </h2>
                 <span className="text-xs text-slate-500 font-medium">
-                  (Round {orderIndex + 1})
+                  {t("(Round {n})", { n: orderIndex + 1 })}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
                 <Clock className="h-3.5 w-3.5" />
-                Placed at{" "}
-                {new Date(selectedOrder.createdAt).toLocaleTimeString("en-IN", {
+                {t("Placed at")} {new Date(selectedOrder.createdAt).toLocaleTimeString("en-IN", {
                   hour: "numeric",
                   minute: "2-digit",
                 })}
@@ -483,14 +484,14 @@ export default function TableSession({
                 STATUS_STYLES[selectedOrder.status]?.bg || "bg-slate-100 text-slate-700"
               )}
             >
-              {STATUS_STYLES[selectedOrder.status]?.label || selectedOrder.status}
+              {t(STATUS_STYLES[selectedOrder.status]?.label || selectedOrder.status)}
             </span>
           </div>
 
           {/* Items List */}
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-              Ordered Items
+              {t("Ordered Items")}
             </h3>
             <div className="space-y-3">
               {selectedOrder.items.map((item) => (
@@ -505,7 +506,7 @@ export default function TableSession({
                     <div>
                       <p className="text-sm font-semibold text-slate-900">{item.name}</p>
                       <p className="text-xs text-slate-500">
-                        {formatPrice(item.price)} each
+                        {formatPrice(item.price)} {t("each")}
                       </p>
                     </div>
                   </div>
@@ -521,7 +522,7 @@ export default function TableSession({
           {selectedOrder.note && (
             <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5">
               <p className="text-xs font-bold text-amber-900 uppercase tracking-wide">
-                Special Instructions
+                {t("Special Instructions")}
               </p>
               <p className="text-xs text-amber-800 mt-1 font-medium">{selectedOrder.note}</p>
             </div>
@@ -529,7 +530,7 @@ export default function TableSession({
 
           {/* Order Summary */}
           <div className="flex items-center justify-between border-t border-slate-100 pt-4">
-            <span className="text-sm font-semibold text-slate-600">Round Subtotal</span>
+            <span className="text-sm font-semibold text-slate-600">{t("Round Subtotal")}</span>
             <span className="text-lg font-bold text-slate-900">
               {formatPrice(orderSubtotal)}
             </span>
@@ -545,7 +546,7 @@ export default function TableSession({
                   onClick={() => updateOrderStatus(selectedOrder.id, "CONFIRMED")}
                 >
                   <XCircle className="h-4 w-4 mr-1.5" />
-                  Reject
+                  {t("Reject")}
                 </Button>
                 <Button
                   className="bg-emerald-600 hover:bg-emerald-700 text-white h-11 font-semibold shadow-sm"
@@ -557,7 +558,7 @@ export default function TableSession({
                   ) : (
                     <CheckCircle2 className="h-4 w-4 mr-1.5" />
                   )}
-                  Confirm Order
+                  {t("Confirm Order")}
                 </Button>
               </>
             ) : (
@@ -567,13 +568,13 @@ export default function TableSession({
                   className="h-11 font-semibold"
                   onClick={() => setViewMode("BILL")}
                 >
-                  Back to Bill
+                  {t("Back to Bill")}
                 </Button>
                 <Button
                   className="bg-emerald-600 hover:bg-emerald-700 text-white h-11 font-semibold"
                   onClick={() => setViewMode("ORDER_STATUS")}
                 >
-                  Update Order Status
+                  {t("Update Order Status")}
                 </Button>
               </>
             )}
@@ -611,21 +612,23 @@ export default function TableSession({
             className="text-slate-600 hover:text-slate-900 -ml-2"
           >
             <ArrowLeft className="h-4 w-4 mr-1.5" />
-            Back to Table Bill
+            {t("Back to Table Bill")}
           </Button>
           <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-            Table {session.tableNumber}
+            {t("Table {num}", { num: session.tableNumber })}
           </span>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-6">
           <div className="border-b border-slate-100 pb-4">
             <h2 className="text-xl font-bold text-slate-900">
-              Update Order Status
+              {t("Update Order Status")}
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Order #{selectedOrder.id.slice(-4).toUpperCase()} ·{" "}
-              {selectedOrder.items.length} items
+              {t("Order #{id} · {count} items", {
+                id: selectedOrder.id.slice(-4).toUpperCase(),
+                count: selectedOrder.items.length,
+              })}
             </p>
           </div>
 
@@ -672,16 +675,16 @@ export default function TableSession({
                             : "text-slate-400"
                         )}
                       >
-                        {stepLabels[status].title}
+                        {t(stepLabels[status].title)}
                       </p>
                       {isCurrent && (
                         <span className="text-[11px] font-bold text-emerald-600 uppercase bg-emerald-50 px-2 py-0.5 rounded-full">
-                          Current Stage
+                          {t("Current Stage")}
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      {stepLabels[status].desc}
+                      {t(stepLabels[status].desc)}
                     </p>
                   </div>
                 </div>
@@ -692,7 +695,7 @@ export default function TableSession({
           {/* Quick Note input */}
           <div className="border-t border-slate-100 pt-4">
             <label className="text-xs font-bold text-slate-600 mb-1.5 block">
-              Kitchen Notes / Allergies
+              {t("Kitchen Notes / Allergies")}
             </label>
             <div className="flex gap-2">
               <Input
@@ -732,12 +735,12 @@ export default function TableSession({
                 {action === `status:${selectedOrder.id}` ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
                 ) : null}
-                {nextActionLabels[selectedOrder.status]}
+                {t(nextActionLabels[selectedOrder.status])}
               </Button>
             ) : (
               <div className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 p-3.5 text-sm font-bold text-emerald-700 border border-emerald-200">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                This order is plated and ready to serve!
+                {t("This order is plated and ready to serve!")}
               </div>
             )}
           </div>
@@ -760,10 +763,10 @@ export default function TableSession({
             className="text-slate-600 hover:text-slate-900 -ml-2"
           >
             <ArrowLeft className="h-4 w-4 mr-1.5" />
-            Back to Table Bill
+            {t("Back to Table Bill")}
           </Button>
           <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-            Table {session.tableNumber}
+            {t("Table {num}", { num: session.tableNumber })}
           </span>
         </div>
 
@@ -771,20 +774,20 @@ export default function TableSession({
           {/* Header & Total */}
           <div className="text-center pb-4 border-b border-slate-100">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Total Amount to Collect
+              {t("Total Amount to Collect")}
             </span>
             <h2 className="text-3xl font-extrabold text-slate-900 mt-1">
               {formatPrice(discountedTotal)}
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Includes 5% Restaurant GST ({formatPrice(discountedTax)})
+              {t("Includes 5% Restaurant GST ({amount})", { amount: formatPrice(discountedTax) })}
             </p>
           </div>
 
           {/* Payment Method Selector */}
           <div>
             <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block mb-2.5">
-              Select Payment Method
+              {t("Select Payment Method")}
             </label>
             <div className="grid grid-cols-4 gap-2.5">
               {[
@@ -804,8 +807,8 @@ export default function TableSession({
                       : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                   )}
                 >
-                  <span className="text-sm font-bold">{m.label}</span>
-                  <span className="text-[10px] text-slate-500 mt-0.5">{m.sub}</span>
+                  <span className="text-sm font-bold">{t(m.label)}</span>
+                  <span className="text-[10px] text-slate-500 mt-0.5">{t(m.sub)}</span>
                 </button>
               ))}
             </div>
@@ -814,22 +817,22 @@ export default function TableSession({
           {/* Order Type Selector */}
           <div>
             <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block mb-2.5">
-              Order Type
+              {t("Order Type")}
             </label>
             <div className="grid grid-cols-3 gap-2.5">
-              {ORDER_TYPES.map((t) => (
+              {ORDER_TYPES.map((type) => (
                 <button
-                  key={t}
-                  onClick={() => setOrderType(t)}
+                  key={type}
+                  onClick={() => setOrderType(type)}
                   type="button"
                   className={cn(
                     "flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all",
-                    orderType === t
+                    orderType === type
                       ? "border-emerald-600 bg-emerald-50/70 text-emerald-900 ring-2 ring-emerald-600/30"
                       : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                   )}
                 >
-                  <span className="text-sm font-bold">{ORDER_TYPE_LABEL[t]}</span>
+                  <span className="text-sm font-bold">{t(ORDER_TYPE_LABEL[type])}</span>
                 </button>
               ))}
             </div>
@@ -838,7 +841,7 @@ export default function TableSession({
           {/* Customer Details */}
           <div className="space-y-3 pt-2">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
-              Customer Details (Optional)
+              {t("Customer Details (Optional)")}
             </label>
             <div>
               <Input
@@ -866,7 +869,7 @@ export default function TableSession({
                 className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600"
               />
               <span className="text-xs font-semibold text-slate-700">
-                Send bill & invoice receipt on WhatsApp automatically
+                {t("Send bill & invoice receipt on WhatsApp automatically")}
               </span>
             </label>
           </div>
@@ -883,7 +886,7 @@ export default function TableSession({
               ) : (
                 <Send className="h-4 w-4 mr-2" />
               )}
-              Confirm & Settle Table
+              {t("Confirm & Settle Table")}
             </Button>
           </div>
         </div>
@@ -903,10 +906,13 @@ export default function TableSession({
 
         <div>
           <h2 className="text-2xl font-extrabold text-slate-900">
-            Table Session Closed
+            {t("Table Session Closed")}
           </h2>
           <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
-            Payment of {formatPrice(discountedTotal)} recorded successfully and bill sent. Table {session.tableNumber} is now free.
+            {t("Payment of {amount} recorded successfully and bill sent. Table {num} is now free.", {
+              amount: formatPrice(discountedTotal),
+              num: session.tableNumber,
+            })}
           </p>
         </div>
 
@@ -914,30 +920,30 @@ export default function TableSession({
         <div className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm space-y-3">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Receipt Summary
+              {t("Receipt Summary")}
             </span>
             <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-              PAID ({session.paymentMethod || paymentMethod})
+              {t("PAID ({method})", { method: session.paymentMethod || paymentMethod })}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <p className="text-xs text-slate-400">Table</p>
-              <p className="font-bold text-slate-800">Table {session.tableNumber}</p>
+              <p className="text-xs text-slate-400">{t("Table")}</p>
+              <p className="font-bold text-slate-800">{t("Table {num}", { num: session.tableNumber })}</p>
             </div>
             <div>
-              <p className="text-xs text-slate-400">Total Paid</p>
+              <p className="text-xs text-slate-400">{t("Total Paid")}</p>
               <p className="font-bold text-slate-900">{formatPrice(discountedTotal)}</p>
             </div>
             <div>
-              <p className="text-xs text-slate-400">Customer</p>
+              <p className="text-xs text-slate-400">{t("Customer")}</p>
               <p className="font-semibold text-slate-800">
-                {session.customerName || customerName || "Walk-in Guest"}
+                {session.customerName || customerName || t("Walk-in Guest")}
               </p>
             </div>
             <div>
-              <p className="text-xs text-slate-400">WhatsApp</p>
+              <p className="text-xs text-slate-400">{t("WhatsApp")}</p>
               <p className="font-semibold text-slate-800">
                 {session.customerWhatsApp || customerWhatsApp || "—"}
               </p>
@@ -958,7 +964,7 @@ export default function TableSession({
             ) : (
               <Download className="h-4 w-4 mr-2" />
             )}
-            Download PDF Bill
+            {t("Download PDF Bill")}
           </Button>
 
           {(session.customerWhatsApp || customerWhatsApp) && (
@@ -968,7 +974,7 @@ export default function TableSession({
               onClick={sendWhatsApp}
             >
               <MessageCircle className="h-4 w-4 mr-2" />
-              Resend on WhatsApp
+              {t("Resend on WhatsApp")}
             </Button>
           )}
 
@@ -976,7 +982,7 @@ export default function TableSession({
             className="h-11 font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
             onClick={onBack}
           >
-            Back to Live Tables
+            {t("Back to Live Tables")}
           </Button>
         </div>
       </div>
@@ -992,7 +998,7 @@ export default function TableSession({
         <div className="rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-700 flex items-center justify-between">
           <span>{error}</span>
           <button onClick={() => setError(null)} className="text-xs font-bold text-red-800">
-            Dismiss
+            {t("Dismiss")}
           </button>
         </div>
       )}
@@ -1007,24 +1013,24 @@ export default function TableSession({
             className="text-slate-600 hover:text-slate-900 -ml-2"
           >
             <ArrowLeft className="h-4 w-4 mr-1.5" />
-            Live Tables
+            {t("Live Tables")}
           </Button>
           <div className="h-5 w-[1px] bg-slate-200" />
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-                Table {session.tableNumber}
+                {t("Table {num}", { num: session.tableNumber })}
               </h1>
               <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-bold text-rose-700">
                 <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
-                Active Session
+                {t("Active Session")}
               </span>
               <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold">
-                {ORDER_TYPE_LABEL[orderType]}
+                {t(ORDER_TYPE_LABEL[orderType])}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              {session.customerName || "Guest"} · Started at{" "}
+              {session.customerName || t("Guest")} · {t("Started at")}{" "}
               {new Date(session.startedAt).toLocaleTimeString("en-IN", {
                 hour: "numeric",
                 minute: "2-digit",
@@ -1039,7 +1045,7 @@ export default function TableSession({
             onClick={() => setBuilderOpen(true)}
           >
             <Plus className="h-3.5 w-3.5 mr-1.5" />
-            New Order
+            {t("New Order")}
           </Button>
           <Button
             variant="outline"
@@ -1050,7 +1056,7 @@ export default function TableSession({
             }}
             className="text-slate-700 font-medium text-xs h-9"
           >
-            Transfer Table
+            {t("Transfer Table")}
           </Button>
           <Button
             variant="outline"
@@ -1058,7 +1064,7 @@ export default function TableSession({
             onClick={() => setEditDetailsModalOpen(true)}
             className="text-slate-700 font-medium text-xs h-9"
           >
-            Edit Guest
+            {t("Edit Guest")}
           </Button>
           <Button
             variant="outline"
@@ -1070,7 +1076,7 @@ export default function TableSession({
             {action === "release" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
             ) : null}
-            Clear Table
+            {t("Clear Table")}
           </Button>
           <Button
             variant="outline"
@@ -1084,13 +1090,13 @@ export default function TableSession({
             ) : (
               <Download className="h-3.5 w-3.5 mr-1.5" />
             )}
-            PDF Bill
+            {t("PDF Bill")}
           </Button>
           <Button
             className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9 px-4 shadow-sm"
             onClick={() => setViewMode("PAYMENT")}
           >
-            Proceed to Payment
+            {t("Proceed to Payment")}
           </Button>
         </div>
       </div>
@@ -1100,7 +1106,7 @@ export default function TableSession({
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-              Order Rounds ({session.orders.length})
+              {t("Order Rounds ({count})", { count: session.orders.length })}
             </h2>
             <span className="text-xs text-slate-500">
               Click round to view details or update status
@@ -1110,13 +1116,13 @@ export default function TableSession({
           {session.orders.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
               <UtensilsCrossed className="h-8 w-8 mx-auto text-slate-300 mb-2" />
-              <p>No orders placed in this session yet.</p>
+              <p>{t("No orders placed in this session yet.")}</p>
               <Button
                 className="mt-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9 px-4 shadow-sm"
                 onClick={() => setBuilderOpen(true)}
               >
                 <Plus className="h-3.5 w-3.5 mr-1.5" />
-                Create First Order for this Guest
+                {t("Create First Order for this Guest")}
               </Button>
             </div>
           ) : (
@@ -1136,7 +1142,7 @@ export default function TableSession({
                           #{i + 1}
                         </span>
                         <p className="font-bold text-sm text-slate-900">
-                          Order #{order.id.slice(-4).toUpperCase()}
+                          {t("Order #{id}", { id: order.id.slice(-4).toUpperCase() })}
                         </p>
                         <span className="text-xs text-slate-400">
                           {new Date(order.createdAt).toLocaleTimeString("en-IN", {
@@ -1157,7 +1163,7 @@ export default function TableSession({
                           STATUS_STYLES[order.status]?.bg || "bg-slate-100 text-slate-700"
                         )}
                       >
-                        {STATUS_STYLES[order.status]?.label || order.status} →
+                        {t(STATUS_STYLES[order.status]?.label || order.status)} →
                       </button>
                     </div>
 
@@ -1180,7 +1186,7 @@ export default function TableSession({
 
                     {order.note && (
                       <p className="mt-2.5 rounded-lg bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600 italic">
-                        Note: {order.note}
+                        {t("Note")}: {order.note}
                       </p>
                     )}
 
@@ -1195,7 +1201,7 @@ export default function TableSession({
                             setViewMode("ORDER_DETAILS");
                           }}
                         >
-                          View Details
+                          {t("View Details")}
                         </Button>
                         <Button
                           variant="ghost"
@@ -1206,7 +1212,7 @@ export default function TableSession({
                             setViewMode("ORDER_STATUS");
                           }}
                         >
-                          Update Status
+                          {t("Update Status")}
                         </Button>
                       </div>
                       <span className="text-xs font-bold text-slate-900">
@@ -1226,16 +1232,16 @@ export default function TableSession({
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                 <Receipt className="h-4 w-4 text-emerald-600" />
-                Live Bill Breakdown
+                {t("Live Bill Breakdown")}
               </h3>
               <span className="text-xs font-semibold text-slate-500">
-                {session.orders.length} Rounds
+                {t("{count} Rounds", { count: session.orders.length })}
               </span>
             </div>
 
             <div className="space-y-2 text-xs">
               <div className="flex justify-between text-slate-600">
-                <span>Items Subtotal</span>
+                <span>{t("Items Subtotal")}</span>
                 <span className="font-semibold text-slate-900">
                   {formatPrice(breakdown.subtotal)}
                 </span>
@@ -1245,21 +1251,21 @@ export default function TableSession({
                 <div className="flex justify-between text-emerald-700 font-medium">
                   <span className="flex items-center gap-1">
                     <Tag className="h-3 w-3" />
-                    Discount ({discountPercent}%)
+                    {t("Discount ({pct}%)", { pct: discountPercent })}
                   </span>
                   <span>-{formatPrice(discountAmount)}</span>
                 </div>
               )}
 
               <div className="flex justify-between text-slate-600">
-                <span>Restaurant GST (5%)</span>
+                <span>{t("Restaurant GST (5%)")}</span>
                 <span className="font-semibold text-slate-900">
                   {formatPrice(discountedTax)}
                 </span>
               </div>
 
               <div className="border-t border-slate-100 pt-2.5 flex justify-between items-baseline">
-                <span className="text-sm font-bold text-slate-900">Total Amount</span>
+                <span className="text-sm font-bold text-slate-900">{t("Total Amount")}</span>
                 <span className="text-xl font-extrabold text-slate-900">
                   {formatPrice(discountedTotal)}
                 </span>
@@ -1278,7 +1284,7 @@ export default function TableSession({
                 }}
               >
                 <Percent className="h-3.5 w-3.5 mr-1.5 text-emerald-600" />
-                {discountPercent > 0 ? `Modify Discount (${discountPercent}%)` : "Add Discount / Promo"}
+                {discountPercent > 0 ? t("Modify Discount ({pct}%)", { pct: discountPercent }) : t("Add Discount / Promo")}
               </Button>
             </div>
 
@@ -1287,7 +1293,7 @@ export default function TableSession({
               className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 text-xs shadow-sm"
               onClick={() => setViewMode("PAYMENT")}
             >
-              Proceed to Payment ({formatPrice(discountedTotal)})
+              {t("Proceed to Payment ({amount})", { amount: formatPrice(discountedTotal) })}
             </Button>
           </div>
 
@@ -1296,7 +1302,7 @@ export default function TableSession({
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                 <User className="h-3.5 w-3.5 text-slate-500" />
-                Customer Info
+                {t("Customer Info")}
               </span>
               <Button
                 variant="ghost"
@@ -1305,7 +1311,7 @@ export default function TableSession({
                 onClick={saveCustomer}
                 disabled={action === "customer"}
               >
-                {action === "customer" ? <Loader2 className="h-3 w-3 animate-spin" /> : "Save"}
+                {action === "customer" ? <Loader2 className="h-3 w-3 animate-spin" /> : t("Save")}
               </Button>
             </div>
 
@@ -1333,21 +1339,21 @@ export default function TableSession({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">
-              Transfer Table {session.tableNumber}
+              {t("Transfer Table {num}", { num: session.tableNumber })}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Move this active session to another table. Table {session.tableNumber} will immediately show as Available.
+              {t("Move this active session to another table. Table {num} will immediately show as Available.", { num: session.tableNumber })}
             </DialogDescription>
           </DialogHeader>
           <div className="py-2">
             {availableTables.length === 0 ? (
               <p className="rounded-xl bg-destructive/10 p-3 text-xs font-semibold text-destructive text-center">
-                All tables are currently occupied.
+                {t("All tables are currently occupied.")}
               </p>
             ) : (
               <div className="space-y-3">
                 <label className="text-xs font-bold text-slate-600 block">
-                  Select Destination Table:
+                  {t("Select Destination Table:")}
                 </label>
                 <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto p-1">
                   {availableTables.map((num) => (
@@ -1362,7 +1368,7 @@ export default function TableSession({
                           : "border-slate-200 bg-white hover:border-emerald-500 text-slate-800"
                       )}
                     >
-                      Table {num}
+                      {t("Table {num}", { num })}
                     </button>
                   ))}
                 </div>
@@ -1378,7 +1384,7 @@ export default function TableSession({
                 setTargetTableNum(null);
               }}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
@@ -1389,7 +1395,7 @@ export default function TableSession({
               {action === "transfer" ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : null}
-              Confirm Move
+              {t("Confirm Move")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1400,16 +1406,16 @@ export default function TableSession({
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">
-              Edit Table {session.tableNumber} Details
+              {t("Edit Table {num} Details", { num: session.tableNumber })}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Update customer contact info and notes for kitchen / service.
+              {t("Update customer contact info and notes for kitchen / service.")}
             </DialogDescription>
           </DialogHeader>
           <div className="py-2 space-y-3">
             <div>
               <label className="text-xs font-bold text-slate-600 block mb-1">
-                Customer Name
+                {t("Customer Name")}
               </label>
               <Input
                 value={customerName}
@@ -1420,7 +1426,7 @@ export default function TableSession({
             </div>
             <div>
               <label className="text-xs font-bold text-slate-600 block mb-1">
-                WhatsApp / Phone
+                {t("WhatsApp / Phone")}
               </label>
               <Input
                 value={customerWhatsApp}
@@ -1431,7 +1437,7 @@ export default function TableSession({
             </div>
             <div>
               <label className="text-xs font-bold text-slate-600 block mb-1">
-                Table / Service Note
+                {t("Table / Service Note")}
               </label>
               <Input
                 value={sessionNote}
@@ -1442,22 +1448,22 @@ export default function TableSession({
             </div>
             <div>
               <label className="text-xs font-bold text-slate-600 block mb-1">
-                Order Type
+                {t("Order Type")}
               </label>
               <div className="grid grid-cols-3 gap-1.5">
-                {ORDER_TYPES.map((t) => (
+                {ORDER_TYPES.map((type) => (
                   <button
-                    key={t}
+                    key={type}
                     type="button"
-                    onClick={() => setOrderType(t)}
+                    onClick={() => setOrderType(type)}
                     className={cn(
                       "rounded-lg border py-1.5 text-xs font-bold transition-all",
-                      orderType === t
+                      orderType === type
                         ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
                         : "border-slate-200 bg-white hover:border-emerald-500 text-slate-800"
                     )}
                   >
-                    {ORDER_TYPE_LABEL[t]}
+                    {t(ORDER_TYPE_LABEL[type])}
                   </button>
                 ))}
               </div>
@@ -1469,7 +1475,7 @@ export default function TableSession({
               size="sm"
               onClick={() => setEditDetailsModalOpen(false)}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
@@ -1480,7 +1486,7 @@ export default function TableSession({
               {action === "saveDetails" ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : null}
-              Save Changes
+              {t("Save Changes")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1490,9 +1496,9 @@ export default function TableSession({
       <Dialog open={discountModalOpen} onOpenChange={setDiscountModalOpen}>
         <DialogContent className="sm:max-w-xs">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold">Apply Discount</DialogTitle>
+            <DialogTitle className="text-base font-bold">{t("Apply Discount")}</DialogTitle>
             <DialogDescription className="text-xs">
-              Enter percentage discount for Table {session.tableNumber}.
+              {t("Enter percentage discount for Table {num}.", { num: session.tableNumber })}
             </DialogDescription>
           </DialogHeader>
           <div className="py-2 space-y-2">
@@ -1530,7 +1536,7 @@ export default function TableSession({
                 setDiscountModalOpen(false);
               }}
             >
-              Clear
+              {t("Clear")}
             </Button>
             <Button
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
@@ -1540,7 +1546,7 @@ export default function TableSession({
                 setDiscountModalOpen(false);
               }}
             >
-              Apply Discount
+              {t("Apply Discount")}
             </Button>
           </DialogFooter>
         </DialogContent>

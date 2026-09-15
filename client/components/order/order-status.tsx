@@ -13,7 +13,7 @@ import {
   Smile,
   Utensils,
 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { Restaurant } from "@/lib/api";
 import {
   formatPrice,
@@ -82,7 +82,32 @@ export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) 
     }
   };
 
-  const currentStepIdx = getCurrentStepIndex();
+  const actualStepIdx = getCurrentStepIndex();
+  const [simulatedStepIdx, setSimulatedStepIdx] = useState(actualStepIdx);
+
+  // Sync with actual server step if it changes
+  useEffect(() => {
+    setSimulatedStepIdx((prev) => {
+      if (actualStepIdx > prev) return actualStepIdx;
+      // Don't revert if server is at 2 and we simulated 3
+      if (actualStepIdx < prev && !(actualStepIdx === 2 && prev === 3)) {
+        return actualStepIdx;
+      }
+      return prev;
+    });
+  }, [actualStepIdx]);
+
+  // When step is 2 (On the Way), wait 10s then simulate step 3 (Enjoy!)
+  useEffect(() => {
+    if (simulatedStepIdx === 2) {
+      const timer = setTimeout(() => {
+        setSimulatedStepIdx(3);
+      }, 10000);
+      return () => clearTimeout(timer);
+    }
+  }, [simulatedStepIdx]);
+
+  const currentStepIdx = simulatedStepIdx;
 
   return (
     <OrderScaffold

@@ -11,6 +11,12 @@ enum Role {
   CLIENT
 }
 
+enum OrderType {
+  DINE_IN
+  PARCEL
+  DELIVERY
+}
+
 enum OrderStatus {
   RECEIVED
   CONFIRMED
@@ -117,6 +123,7 @@ model MenuItem {
 model TableSession {
   id                String        @id @default(uuid())
   tableNumber       Int
+  orderType         OrderType     @default(DINE_IN)
   status            SessionStatus @default(OPEN)
   customerName      String?
   customerWhatsApp  String?

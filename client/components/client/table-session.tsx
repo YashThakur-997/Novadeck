@@ -28,8 +28,11 @@ import {
   formatPrice,
   invoicePdfUrl,
   ORDER_STATUS_FLOW,
+  ORDER_TYPES,
+  ORDER_TYPE_LABEL,
   type Order,
   type OrderStatus,
+  type OrderType,
   type TableSession,
 } from "@/lib/order-api";
 import { Button } from "@/components/ui/button";
@@ -92,6 +95,7 @@ export default function TableSession({
   const [customerName, setCustomerName] = useState("");
   const [customerWhatsApp, setCustomerWhatsApp] = useState("");
   const [sessionNote, setSessionNote] = useState("");
+  const [orderType, setOrderType] = useState<OrderType>("DINE_IN");
   const [paymentMethod, setPaymentMethod] = useState("UPI");
   const [sendWhatsAppOnPayment, setSendWhatsAppOnPayment] = useState(true);
 
@@ -136,6 +140,7 @@ export default function TableSession({
         setCustomerWhatsApp(data.session.customerWhatsApp ?? "");
         setSessionNote(data.session.note ?? "");
         setPaymentMethod(data.session.paymentMethod ?? "UPI");
+        setOrderType((data.session.orderType as OrderType) ?? "DINE_IN");
         const next: Record<string, string> = {};
         data.session.orders.forEach((o) => {
           next[o.id] = o.note ?? "";
@@ -215,6 +220,7 @@ export default function TableSession({
             customerName: customerName.trim() || null,
             customerWhatsApp: customerWhatsApp.trim() || null,
             note: sessionNote.trim() || null,
+            orderType,
           }),
         }
       );
@@ -319,6 +325,7 @@ export default function TableSession({
             customerWhatsApp: customerWhatsApp || undefined,
             paymentReceived: true,
             paymentMethod,
+            orderType,
           }),
         }
       );
@@ -804,6 +811,30 @@ export default function TableSession({
             </div>
           </div>
 
+          {/* Order Type Selector */}
+          <div>
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block mb-2.5">
+              Order Type
+            </label>
+            <div className="grid grid-cols-3 gap-2.5">
+              {ORDER_TYPES.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setOrderType(t)}
+                  type="button"
+                  className={cn(
+                    "flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all",
+                    orderType === t
+                      ? "border-emerald-600 bg-emerald-50/70 text-emerald-900 ring-2 ring-emerald-600/30"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                  )}
+                >
+                  <span className="text-sm font-bold">{ORDER_TYPE_LABEL[t]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Customer Details */}
           <div className="space-y-3 pt-2">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
@@ -987,6 +1018,9 @@ export default function TableSession({
               <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-bold text-rose-700">
                 <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
                 Active Session
+              </span>
+              <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold">
+                {ORDER_TYPE_LABEL[orderType]}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -1405,6 +1439,28 @@ export default function TableSession({
                 placeholder="e.g. Birthday celebration, Window seat"
                 className="h-9 text-xs"
               />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-600 block mb-1">
+                Order Type
+              </label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {ORDER_TYPES.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setOrderType(t)}
+                    className={cn(
+                      "rounded-lg border py-1.5 text-xs font-bold transition-all",
+                      orderType === t
+                        ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
+                        : "border-slate-200 bg-white hover:border-emerald-500 text-slate-800"
+                    )}
+                  >
+                    {ORDER_TYPE_LABEL[t]}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
           <DialogFooter className="gap-2 sm:gap-0">

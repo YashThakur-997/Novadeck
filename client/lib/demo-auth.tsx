@@ -10,6 +10,7 @@ import {
   ORDER_STATUS_FLOW,
   type Order,
   type OrderStatus,
+  type OrderType,
   type TableSession,
   type TableSummary,
 } from "@/lib/order-api";
@@ -197,6 +198,7 @@ let demoSessions: TableSession[] = [
   {
     id: "session-table-12",
     tableNumber: 12,
+    orderType: "DINE_IN",
     status: "OPEN",
     customerName: "Rahul Sharma",
     customerWhatsApp: "+919876543210",
@@ -274,6 +276,7 @@ let demoSessions: TableSession[] = [
   {
     id: "session-table-2",
     tableNumber: 2,
+    orderType: "DINE_IN",
     status: "OPEN",
     customerName: "Aman Gupta",
     customerWhatsApp: "+919811122233",
@@ -309,6 +312,7 @@ let demoSessions: TableSession[] = [
   {
     id: "session-table-4",
     tableNumber: 4,
+    orderType: "DINE_IN",
     status: "OPEN",
     customerName: "Priya S.",
     customerWhatsApp: "+919822233344",
@@ -344,6 +348,7 @@ let demoSessions: TableSession[] = [
   {
     id: "session-table-6",
     tableNumber: 6,
+    orderType: "DINE_IN",
     status: "OPEN",
     customerName: "Vikram Mehta",
     customerWhatsApp: "+919833344455",
@@ -413,6 +418,7 @@ let demoSessions: TableSession[] = [
   {
     id: "session-table-9",
     tableNumber: 9,
+    orderType: "DINE_IN",
     status: "OPEN",
     customerName: "Sneha Roy",
     customerWhatsApp: "+919844455566",
@@ -497,6 +503,37 @@ export function DemoAuthProvider({ children }: { children: ReactNode }) {
         return clone(settingsRef) as never;
       }
 
+      // POST Manually Open Table Session
+      if (path === "/api/client/tables/manual-open" && method === "POST") {
+        const body = JSON.parse((options.body as string) || "{}");
+        const tableNum = Number(body.tableNumber);
+        const existing = demoSessions.find(
+          (s) => s.tableNumber === tableNum && s.status === "OPEN"
+        );
+        if (existing) {
+          throw new Error(`Table ${tableNum} already has an active session.`);
+        }
+        const session: TableSession = {
+          id: `session-${uid()}`,
+          tableNumber: tableNum,
+          orderType: (body.orderType as OrderType) ?? "DINE_IN",
+          status: "OPEN",
+          customerName: body.customerName ?? null,
+          customerWhatsApp: body.customerWhatsApp ?? null,
+          paymentMethod: null,
+          paymentReceived: false,
+          paymentReceivedAt: null,
+          note: body.note ?? null,
+          startedAt: new Date().toISOString(),
+          closedAt: null,
+          restaurantId: "demo-restaurant-1",
+          billTotal: "0",
+          orders: [],
+        };
+        demoSessions.unshift(session);
+        return { session: clone(session) } as never;
+      }
+
       // GET Live Tables
       if (path === "/api/client/tables" && method === "GET") {
         const summaries: TableSummary[] = demoSessions.map((session) => {
@@ -512,6 +549,7 @@ export function DemoAuthProvider({ children }: { children: ReactNode }) {
           return {
             id: session.id,
             tableNumber: session.tableNumber,
+            orderType: session.orderType ?? "DINE_IN",
             customerName: session.customerName,
             status: session.status,
             createdAt: session.startedAt,
@@ -542,6 +580,7 @@ export function DemoAuthProvider({ children }: { children: ReactNode }) {
         if (body.customerName !== undefined) session.customerName = body.customerName;
         if (body.customerWhatsApp !== undefined) session.customerWhatsApp = body.customerWhatsApp;
         if (body.paymentMethod !== undefined) session.paymentMethod = body.paymentMethod;
+        if (body.orderType !== undefined) session.orderType = body.orderType as OrderType;
         if (body.paymentReceived !== undefined) {
           session.paymentReceived = Boolean(body.paymentReceived);
           session.paymentReceivedAt = body.paymentReceived ? new Date().toISOString() : null;
@@ -704,6 +743,7 @@ export function DemoAuthProvider({ children }: { children: ReactNode }) {
           session = {
             id: `session-${uid()}`,
             tableNumber: tableNum,
+            orderType: (body.orderType as OrderType) ?? "DINE_IN",
             status: "OPEN",
             customerName: body.customerName ?? null,
             customerWhatsApp: body.customerWhatsApp ?? null,
@@ -718,6 +758,8 @@ export function DemoAuthProvider({ children }: { children: ReactNode }) {
             orders: [],
           };
           demoSessions.unshift(session);
+        } else if (body.orderType !== undefined) {
+          session.orderType = body.orderType as OrderType;
         }
 
         const orderId = `order-${uid()}`;

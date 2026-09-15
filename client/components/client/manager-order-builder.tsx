@@ -17,7 +17,10 @@ import {
   computeBillBreakdown,
   formatPrice,
   ORDER_STATUS_FLOW,
+  ORDER_TYPES,
+  ORDER_TYPE_LABEL,
   type OrderStatus,
+  type OrderType,
 } from "@/lib/order-api";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +38,7 @@ interface MenuItem {
 interface OpenTableInfo {
   tableNumber: number;
   status: string;
+  orderType?: string | null;
 }
 
 export default function ManagerOrderBuilder({
@@ -53,6 +57,7 @@ export default function ManagerOrderBuilder({
   const [items, setItems] = useState<MenuItem[]>([]);
   const [tableCount, setTableCount] = useState(20);
   const [openTables, setOpenTables] = useState<Set<number>>(new Set());
+  const [openTableTypes, setOpenTableTypes] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +68,7 @@ export default function ManagerOrderBuilder({
   const [customerWhatsApp, setCustomerWhatsApp] = useState("");
   const [note, setNote] = useState("");
   const [status, setStatus] = useState<OrderStatus>("RECEIVED");
+  const [orderType, setOrderType] = useState<OrderType>("DINE_IN");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
@@ -79,7 +85,12 @@ export default function ManagerOrderBuilder({
       setItems((menuData ?? []).filter((i) => i.isAvailable));
       if (settingsData?.tableCount) setTableCount(settingsData.tableCount);
       const openNums = new Set((tablesData?.tables ?? []).filter((t) => t.status === "OPEN").map((t) => t.tableNumber));
+      const typeMap: Record<number, string> = {};
+      for (const t of tablesData?.tables ?? []) {
+        if (t.status === "OPEN" && t.orderType) typeMap[t.tableNumber] = t.orderType;
+      }
       setOpenTables(openNums);
+      setOpenTableTypes(typeMap);
     } finally {
       setLoading(false);
     }
@@ -93,6 +104,7 @@ export default function ManagerOrderBuilder({
     setCustomerWhatsApp("");
     setNote("");
     setStatus("RECEIVED");
+    setOrderType("DINE_IN");
     setDone(null);
     setError(null);
     void load();
@@ -142,6 +154,8 @@ export default function ManagerOrderBuilder({
     });
 
   const hasOpenSession = selectedTable !== null && openTables.has(selectedTable);
+  const openSessionType =
+    hasOpenSession && selectedTable !== null ? openTableTypes[selectedTable] : undefined;
 
   const handlePlace = async () => {
     if (!selectedTable || cartRows.length === 0) return;
@@ -159,6 +173,7 @@ export default function ManagerOrderBuilder({
             status,
             customerName: hasOpenSession && !customerName ? undefined : customerName.trim() || undefined,
             customerWhatsApp: hasOpenSession && !customerWhatsApp ? undefined : customerWhatsApp.trim() || undefined,
+            orderType: openSessionType ?? orderType,
           }),
         }
       );
@@ -326,6 +341,38 @@ export default function ManagerOrderBuilder({
                       </div>
                     </div>
                   )}
+
+                  {/* Order type */}
+                  <div>
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-2">
+                      Order Type
+                    </label>
+                    {openSessionType ? (
+                      <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-700">
+                        Table {selectedTable} already has an active{" "}
+                        {ORDER_TYPE_LABEL[openSessionType as OrderType] ?? openSessionType} session — new orders will
+                        follow it.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-2">
+                        {ORDER_TYPES.map((type) => (
+                          <button
+                            key={type}
+                            type="button"
+                            onClick={() => setOrderType(type)}
+                            className={cn(
+                              "rounded-xl border px-2 py-2 text-xs font-bold transition-all",
+                              orderType === type
+                                ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
+                                : "border-slate-200 bg-white text-slate-600 hover:border-emerald-500"
+                            )}
+                          >
+                            {ORDER_TYPE_LABEL[type]}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
 
                   {/* Search + categories */}
                   <div className="space-y-2.5">

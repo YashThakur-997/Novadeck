@@ -16,8 +16,8 @@ import {
   Utensils,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import type { TableSummary } from "@/lib/order-api";
-import { formatPrice } from "@/lib/order-api";
+import type { OrderType, TableSummary } from "@/lib/order-api";
+import { ORDER_TYPES, ORDER_TYPE_LABEL, formatPrice } from "@/lib/order-api";
 import TableSession from "./table-session";
 import ManagerOrderBuilder from "./manager-order-builder";
 import { cn } from "@/lib/utils";
@@ -39,6 +39,7 @@ export default function LiveTables() {
   const [guestName, setGuestName] = useState("");
   const [guestWhatsApp, setGuestWhatsApp] = useState("");
   const [guestNote, setGuestNote] = useState("");
+  const [orderType, setOrderType] = useState<OrderType>("DINE_IN");
   const [transferringSession, setTransferringSession] = useState<{ id: string; tableNumber: number } | null>(null);
   const [targetTableNum, setTargetTableNum] = useState<number | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
@@ -101,6 +102,7 @@ export default function LiveTables() {
       setGuestName("");
       setGuestWhatsApp("");
       setGuestNote("");
+      setOrderType("DINE_IN");
       setCreatingForTable(tableNum);
     }
   };
@@ -115,6 +117,7 @@ export default function LiveTables() {
           customerName: guestName.trim() || undefined,
           customerWhatsApp: guestWhatsApp.trim() || undefined,
           note: guestNote.trim() || undefined,
+          orderType: orderType ?? undefined,
         }),
       });
       if (res.session) {
@@ -327,6 +330,11 @@ export default function LiveTables() {
                                 ? "Occupied"
                                 : "Order In Progress"}
                           </p>
+                          {session && statusType !== "AVAILABLE" && (
+                            <span className="inline-flex mt-0.5 rounded bg-slate-200/70 dark:bg-slate-700/50 px-1.5 py-[1px] text-[10px] font-bold text-slate-700 dark:text-slate-300">
+                              {ORDER_TYPE_LABEL[session.orderType] ?? "Dine In"}
+                            </span>
+                          )}
                         </div>
 
                         <div
@@ -460,6 +468,29 @@ export default function LiveTables() {
                       onChange={(e) => setGuestNote(e.target.value)}
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                      Order Type
+                    </label>
+                    <div className="flex gap-2">
+                      {ORDER_TYPES.map((type) => (
+                        <button
+                          key={type}
+                          type="button"
+                          onClick={() => setOrderType(type)}
+                          className={cn(
+                            "flex-1 rounded-xl border py-2.5 text-xs font-bold transition-all",
+                            orderType === type
+                              ? "border-emerald-600 bg-emerald-600 text-white"
+                              : "border-border bg-background text-muted-foreground hover:border-emerald-500"
+                          )}
+                        >
+                          {ORDER_TYPE_LABEL[type]}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 

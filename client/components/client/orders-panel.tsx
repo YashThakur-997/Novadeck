@@ -19,8 +19,8 @@ import {
   Volume2,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import type { OrderStatus, TableSummary } from "@/lib/order-api";
-import { formatPrice } from "@/lib/order-api";
+import type { OrderStatus, OrderType, TableSummary } from "@/lib/order-api";
+import { formatPrice, ORDER_TYPE_LABEL } from "@/lib/order-api";
 import { playOrderNotificationSound } from "@/lib/order-sound";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +32,7 @@ interface FlatOrder {
   sessionId: string;
   tableNumber: number;
   customerName: string | null;
+  orderType: OrderType;
   status: OrderStatus;
   createdAt: string;
   note: string | null;
@@ -139,6 +140,7 @@ export default function OrdersPanel() {
             sessionId: session.id,
             tableNumber: session.tableNumber,
             customerName: session.customerName,
+            orderType: session.orderType,
             status: order.status,
             createdAt: order.createdAt,
             note: order.note,
@@ -408,6 +410,9 @@ export default function OrdersPanel() {
                             )}
                           >
                             {statusStyle.label}
+                          </span>
+                          <span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-50 dark:bg-muted px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-400">
+                            {ORDER_TYPE_LABEL[order.orderType]}
                           </span>
                         </div>
                         <p className="text-[11px] text-muted-foreground">

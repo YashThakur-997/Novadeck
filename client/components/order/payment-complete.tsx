@@ -17,6 +17,7 @@ import { useState } from "react";
 import Image from "next/image";
 import type { Restaurant } from "@/lib/api";
 import { useOrder } from "@/lib/order-context";
+import { formatPrice } from "@/lib/order-api";
 import { useSession } from "./use-session";
 import {
   AsianFeatureBadges,
@@ -102,7 +103,7 @@ export default function PaymentComplete({
             </h1>
 
             <p className="text-sm text-stone-300 text-center mb-8 max-w-[260px] leading-relaxed">
-              Your order has been confirmed and is being prepared.
+              Amount Paid: <span className="font-semibold text-white">{session ? formatPrice(session.billTotal) : ""}</span>
             </p>
 
             <div className="flex items-center justify-center gap-4 w-full mb-6">
@@ -155,56 +156,59 @@ export default function PaymentComplete({
   return (
     <div className="min-h-dvh w-full flex justify-center bg-[#070709] text-stone-100 selection:bg-red-500/30">
       <div className="w-full max-w-md min-h-dvh relative flex flex-col justify-between p-5 bg-[#0c0c0e] border-x border-white/5 shadow-2xl overflow-hidden">
-        {/* Cherry Blossom branch decoration matching Screen 8 */}
-        <CherryBlossomBranch className="absolute -top-2 -left-2 w-32 h-28 z-0 opacity-80" />
+        
+        {/* Full-screen Background Image */}
+        <div className="absolute inset-0 z-0 pointer-events-none">
+          <Image
+            src="/chinese-hub-bg.png"
+            alt="Chinese Hub Background"
+            fill
+            priority
+            unoptimized
+            className="object-cover opacity-60 mix-blend-luminosity"
+          />
+          {/* Subtle gradient to ensure text readability */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0c0c0e] via-[#0c0c0e]/70 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0c0c0e]/90 via-transparent to-transparent h-48" />
+        </div>
 
-        {/* Subtle Background Glows */}
-        <div className="absolute -top-12 -left-12 size-64 rounded-full bg-red-600/10 blur-3xl pointer-events-none" />
-        <div className="absolute top-1/3 -right-12 size-64 rounded-full bg-red-500/10 blur-3xl pointer-events-none" />
+        {/* Cherry Blossom branch decoration */}
+        <CherryBlossomBranch className="absolute -top-2 -left-2 w-32 h-28 z-10 opacity-90" />
 
-        {/* Top Pagoda Logo matching Screen 8 */}
-        <header className="relative z-10 pt-3">
-          <ChineseHubLogo variant="dark" size="normal" />
-        </header>
 
-        {/* Center Visual: Calligraphy + "See You Again Soon! ❤️" + Noodle Image */}
-        <div className="relative z-10 flex flex-col items-center my-auto py-4">
-          <div className="w-full relative flex items-center justify-between px-2 mb-3">
+
+        {/* Center Visual: Calligraphy + "See You Again Soon! ❤️" */}
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center pb-12 mt-32">
+          <div className="w-full relative flex flex-col items-center justify-center px-4">
+
             {/* Cursive Slogan */}
-            <div className="flex-1 text-center pr-2">
-              <h1
-                className="text-2xl sm:text-3xl font-normal text-stone-100 leading-snug drop-shadow-md"
-                style={{
-                  fontFamily:
-                    "'Caveat', 'Playfair Display', cursive, sans-serif",
-                }}
-              >
-                See You Again
-                <br />
-                <span className="text-[#ea2e3d] font-semibold">Soon! ❤️</span>
-              </h1>
-            </div>
+            <h1
+              className="text-5xl font-normal text-stone-100 leading-tight drop-shadow-2xl text-center z-10 -rotate-2"
+              style={{
+                fontFamily: "'Caveat', 'Playfair Display', cursive, sans-serif",
+              }}
+            >
+              See You Again
+              <br />
+              <span className="relative inline-block mt-1">
+                Soon! <span className="text-[#ea2e3d]">❤️</span>
+                {/* Red swish underline */}
+                <svg className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-48 h-8 opacity-90 drop-shadow-md" viewBox="0 0 200 40" preserveAspectRatio="none">
+                  <path d="M10,30 Q100,0 190,20" fill="none" stroke="#ea2e3d" strokeWidth="6" strokeLinecap="round" />
+                </svg>
+              </span>
+            </h1>
 
             {/* Vertical Calligraphy on right */}
-            <ChineseCalligraphyStamp className="shrink-0 -mt-2" />
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-2 opacity-90">
+              <ChineseCalligraphyStamp className="scale-110 drop-shadow-xl" />
+            </div>
           </div>
+        </div>
 
-          {/* Steaming Noodle Bowl Photography matching Screen 8 */}
-          <div className="relative w-full h-52 sm:h-60 rounded-3xl overflow-hidden shadow-2xl border border-white/10 group">
-            <Image
-              src="https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=800&q=80"
-              alt="Chinese noodles bowl"
-              fill
-              priority
-              unoptimized
-              sizes="(max-width: 448px) 100vw, 448px"
-              className="object-cover group-hover:scale-105 transition-transform duration-700 brightness-90"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0c0c0e] via-transparent to-black/30" />
-          </div>
-
-          {/* Actions & Review Prompts */}
-          <div className="mt-5 w-full space-y-2.5">
+        {/* Bottom Actions & Review Prompts */}
+        <div className="relative z-10 w-full mt-auto space-y-4 pb-2">
+          <div className="w-full space-y-2.5">
             <button
               onClick={handleGoogleReviewClick}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 py-3.5 text-xs sm:text-sm font-extrabold text-white shadow-xl shadow-amber-950/40 hover:brightness-110 active:scale-[0.99] transition-all"
@@ -217,7 +221,7 @@ export default function PaymentComplete({
             <div className="grid grid-cols-2 gap-2">
               <Link
                 href={`/${slug}?tab=review`}
-                className="flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-stone-200 hover:bg-white/10 active:scale-95 transition-all"
+                className="flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-stone-200 hover:bg-white/10 active:scale-95 transition-all backdrop-blur-sm"
               >
                 <MessageSquareHeart size={14} className="text-pink-400" />
                 <span>AI Reviewer</span>
@@ -227,7 +231,7 @@ export default function PaymentComplete({
                 <a
                   href={`/api/${slug}/sessions/${sessionId}/invoice.pdf`}
                   download
-                  className="flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-stone-200 hover:bg-white/10 active:scale-95 transition-all"
+                  className="flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-stone-200 hover:bg-white/10 active:scale-95 transition-all backdrop-blur-sm"
                 >
                   <Download size={14} className="text-[#d91e2b]" />
                   <span>Tax Invoice</span>
@@ -243,19 +247,19 @@ export default function PaymentComplete({
               <span>Start New Dining Session</span>
             </button>
           </div>
-        </div>
 
-        {/* Bottom Feature Badges matching Screen 8 */}
-        <footer className="relative z-10 pt-2 border-t border-white/10">
-          <AsianFeatureBadges
-            items={[
-              { icon: "🍜", label: "GOOD", sub: "FOOD" },
-              { icon: "👥", label: "GOOD", sub: "PEOPLE" },
-              { icon: "✨", label: "BRIGHTER", sub: "DAYS" },
-            ]}
-            variant="dark"
-          />
-        </footer>
+          {/* Bottom Feature Badges matching Screen 8 */}
+          <footer className="pt-2 border-t border-white/10">
+            <AsianFeatureBadges
+              items={[
+                { icon: "🍜", label: "GOOD", sub: "FOOD" },
+                { icon: "👥", label: "GOOD", sub: "PEOPLE" },
+                { icon: "✨", label: "BRIGHTER", sub: "DAYS" },
+              ]}
+              variant="dark"
+            />
+          </footer>
+        </div>
       </div>
     </div>
   );

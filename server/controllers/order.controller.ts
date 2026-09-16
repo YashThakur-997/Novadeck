@@ -7,7 +7,7 @@ import { buildFallbackInvoicePdf } from "../utils/invoice-pdf-fallback";
 import { computeBillBreakdown } from "../utils/billing";
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
-const ORDER_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY"];
+const ORDER_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY", "SERVED", "REJECTED"];
 const ORDER_TYPES: OrderType[] = ["DINE_IN", "PARCEL", "DELIVERY"];
 
 const toOrderType = (value: unknown): OrderType | null => {
@@ -271,16 +271,18 @@ export const renderInvoicePdf = async (session: InvoiceSession) => {
     closedAt: session.closedAt,
     paymentMethod: session.paymentMethod,
     paymentReceived: session.paymentReceived,
-    orders: session.orders.map((order) => ({
-      id: order.id,
-      status: order.status,
-      createdAt: order.createdAt,
-      items: order.items.map((item) => ({
-        name: item.name,
-        price: Number(item.price),
-        quantity: item.quantity,
+    orders: session.orders
+      .filter((order) => order.status !== "REJECTED")
+      .map((order) => ({
+        id: order.id,
+        status: order.status,
+        createdAt: order.createdAt,
+        items: order.items.map((item) => ({
+          name: item.name,
+          price: Number(item.price),
+          quantity: item.quantity,
+        })),
       })),
-    })),
     ...(() => {
       const bd = computeBillBreakdown(session.orders);
       return {
@@ -474,13 +476,24 @@ export const updateOrder = async (req: AuthRequest, res: Response) => {
       if (!ORDER_STATUSES.includes(status)) {
         return res.status(400).json({ error: "Invalid order status" });
       }
-      // Enforce forward-only status progression
-      const currentIdx = ORDER_STATUSES.indexOf(order.status);
-      const newIdx = ORDER_STATUSES.indexOf(status as OrderStatus);
-      if (newIdx < currentIdx) {
-        return res.status(400).json({
-          error: `Cannot move order status backwards from ${order.status} to ${status}`,
-        });
+      if (order.status === "REJECTED") {
+        return res.status(400).json({ error: "Cannot change status of a rejected order" });
+      }
+      if (status === "REJECTED") {
+        if (order.status && order.status !== "RECEIVED") {
+          return res.status(400).json({
+            error: `Cannot reject order in ${order.status} status`,
+          });
+        }
+      } else {
+        const ORDER_FLOW: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY", "SERVED"];
+        const currentIdx = order.status ? ORDER_FLOW.indexOf(order.status) : 0;
+        const newIdx = ORDER_FLOW.indexOf(status as OrderStatus);
+        if (newIdx !== -1 && currentIdx !== -1 && newIdx < currentIdx) {
+          return res.status(400).json({
+            error: `Cannot move order status backwards from ${order.status} to ${status}`,
+          });
+        }
       }
       data.status = status;
     }

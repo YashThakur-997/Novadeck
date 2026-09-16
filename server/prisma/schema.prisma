@@ -23,6 +23,7 @@ enum OrderStatus {
   PREPARING
   READY
   SERVED
+  REJECTED
 }
 
 enum SessionStatus {

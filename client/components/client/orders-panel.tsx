@@ -81,6 +81,12 @@ const STATUS_CONFIG: Record<
     text: "text-slate-600 dark:text-slate-400",
     border: "border-slate-200 dark:border-border",
   },
+  REJECTED: {
+    label: "Rejected",
+    bg: "bg-rose-50 dark:bg-rose-950/40",
+    text: "text-rose-700 dark:text-rose-400",
+    border: "border-rose-200 dark:border-rose-800",
+  },
 };
 
 export default function OrdersPanel() {

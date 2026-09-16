@@ -8,7 +8,7 @@ export const invoicePdfUrl = (slug: string, sessionId: string) =>
   `${getBaseUrl()}/api/${slug}/sessions/${sessionId}/invoice.pdf`;
 
 export type OrderType = "DINE_IN" | "PARCEL" | "DELIVERY";
-export type OrderStatus = "RECEIVED" | "CONFIRMED" | "PREPARING" | "READY" | "SERVED";
+export type OrderStatus = "RECEIVED" | "CONFIRMED" | "PREPARING" | "READY" | "SERVED" | "REJECTED";
 export type SessionStatus = "OPEN" | "CLOSED";
 
 export const ORDER_TYPE_LABEL: Record<OrderType, string> = {
@@ -246,19 +246,25 @@ export interface BillBreakdown {
   total: number;
 }
 
+export const RESTAURANT_GST_PERCENT = 5;
+
 export const computeBillBreakdown = (
   rawSubtotal: number,
-  discountAmount = 0
+  discountPercent = 0
 ): BillBreakdown => {
+  const validDiscountPercent = Math.max(0, Math.min(100, Number(discountPercent) || 0));
+  const discountAmount = Math.round(((rawSubtotal * validDiscountPercent) / 100) * 100) / 100;
   const subtotalAfterDiscount = Math.max(0, rawSubtotal - discountAmount);
-  // Standard 5% restaurant GST
-  const tax = Math.round(subtotalAfterDiscount * 0.05);
-  const total = subtotalAfterDiscount + tax;
+
+  // Standard 5% restaurant GST (matching server 2-decimal rounding)
+  const taxAmount = Math.round((subtotalAfterDiscount * (RESTAURANT_GST_PERCENT / 100)) * 100) / 100;
+  const total = Math.round((subtotalAfterDiscount + taxAmount) * 100) / 100;
+
   return {
-    subtotal: rawSubtotal,
-    tax,
-    taxAmount: tax,
-    taxRate: 5,
+    subtotal: Math.round(rawSubtotal * 100) / 100,
+    tax: taxAmount,
+    taxAmount,
+    taxRate: RESTAURANT_GST_PERCENT,
     discount: discountAmount,
     total,
   };
@@ -266,12 +272,13 @@ export const computeBillBreakdown = (
 
 export const computeSessionBreakdown = (
   session: TableSession | null,
-  discountAmount = 0
+  discountPercent = 0
 ): BillBreakdown => {
   if (!session || !session.orders) {
     return { subtotal: 0, tax: 0, taxAmount: 0, taxRate: 5, discount: 0, total: 0 };
   }
   const rawSubtotal = session.orders.reduce((acc, order) => {
+    if (order.status === "REJECTED") return acc;
     return (
       acc +
       order.items.reduce(
@@ -280,7 +287,7 @@ export const computeSessionBreakdown = (
       )
     );
   }, 0);
-  return computeBillBreakdown(rawSubtotal, discountAmount);
+  return computeBillBreakdown(rawSubtotal, discountPercent);
 };
 
 export const flatMenu = (restaurant: Restaurant) =>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import {
   Armchair,
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   HelpCircle,
   Loader2,
@@ -34,11 +35,17 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
   const [avail, setAvail] = useState<TableAvailability | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
-  const [step, setStep] = useState<"browse" | "select_table">("browse");
+  const [step, setStep] = useState<"splash" | "browse" | "select_table">("splash");
   const [selectedTable, setSelectedTable] = useState<number | null>(null);
 
   const accent = restaurant.themeConfig?.primaryColor ?? DEFAULT_ACCENT;
   const resuming = hydrated && !!sessionId;
+
+  useEffect(() => {
+    if (step !== "splash" || resuming) return;
+    const timer = window.setTimeout(() => setStep("browse"), 3000);
+    return () => window.clearTimeout(timer);
+  }, [resuming, step]);
 
   const load = useCallback(async () => {
     try {
@@ -100,6 +107,49 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
     clearSession();
     load();
   };
+
+  if (step === "splash" && !resuming) {
+    return (
+      <div
+        className="min-h-dvh w-full flex justify-center bg-black text-stone-100 selection:bg-red-500/30"
+        style={{ "--accent": accent } as CSSProperties}
+      >
+        <div className="w-full max-w-md min-h-dvh relative flex flex-col justify-between overflow-hidden">
+          <Image
+            src="/chinese-hub-bg.jpg"
+            alt="Chinese Hub 04 - Your Flavour Haven"
+            fill
+            priority
+            unoptimized
+            sizes="(max-width: 448px) 100vw, 448px"
+            className="object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/80 pointer-events-none" />
+
+          <div className="flex-1" />
+
+          <div className="relative z-10 px-5 pb-16 sm:pb-20 flex flex-col gap-3.5 items-center">
+            <p
+              className="text-xl sm:text-2xl font-normal text-stone-100 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] leading-tight -rotate-2 select-none"
+              style={{
+                fontFamily: "var(--font-caveat), 'Caveat', cursive, sans-serif",
+              }}
+            >
+              Good Food Brings People Together ❤️
+            </p>
+
+            {/* <button
+              onClick={() => setStep("browse")}
+              className="flex w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-[#e52433] via-[#d91e2b] to-[#b91c1c] py-4 text-base font-bold text-white shadow-2xl shadow-red-950/80 hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
+            >
+              <span>Start Ordering</span>
+              <ArrowRight size={18} strokeWidth={2.5} />
+            </button> */}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // ─────────────────────────────────────────────────────────────
   // SCREEN 1: BROWSE-ONLY MENU (see menu & suggest dishes, no cart)

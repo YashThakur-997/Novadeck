@@ -27,22 +27,21 @@ export default function LiveBill({ restaurant }: { restaurant: Restaurant }) {
     }
   }, [session, slug, router]);
 
-  const rawSubtotal = session?.orders
-    ? session.orders.reduce((sum, o) => {
-        return (
-          sum +
-          o.items.reduce((s, it) => s + Number(it.price) * it.quantity, 0)
-        );
-      }, 0)
-    : 0;
+  const activeOrders = session?.orders.filter((o) => o.status !== "REJECTED") ?? [];
+  const rawSubtotal = activeOrders.reduce((sum, o) => {
+    return (
+      sum +
+      o.items.reduce((s, it) => s + Number(it.price) * it.quantity, 0)
+    );
+  }, 0);
 
-  const { subtotal, tax, total } = computeBillBreakdown(rawSubtotal);
-  const cgst = Number((tax / 2).toFixed(2));
-  const sgst = Number((tax / 2).toFixed(2));
-  const grandTotal = subtotal + cgst + sgst;
+  const { subtotal, taxAmount, total } = computeBillBreakdown(rawSubtotal);
+  const cgst = Math.round((taxAmount / 2) * 100) / 100;
+  const sgst = Math.round((taxAmount - cgst) * 100) / 100;
+  const grandTotal = total;
 
   // Flatten items for receipt rows
-  const allOrderItems = session?.orders.flatMap((o) => o.items) ?? [];
+  const allOrderItems = activeOrders.flatMap((o) => o.items);
 
   return (
     <OrderScaffold

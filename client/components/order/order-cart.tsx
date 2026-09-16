@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  CheckCircle2,
   Loader2,
   Minus,
   Plus,
@@ -32,6 +33,7 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
 
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [placed, setPlaced] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -58,8 +60,9 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
         rows.map((r) => ({ menuItemId: r.item.id, quantity: r.qty })),
         note.trim() || undefined
       );
+      setPlaced(true);
       clearCart();
-      router.replace(`/${slug}/order/status`);
+      window.setTimeout(() => router.replace(`/${slug}/order/status`), 750);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not place your order"
@@ -217,15 +220,29 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
 
               <button
                 onClick={handlePlaceOrder}
-                disabled={busy}
-                className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#d91e2b] py-4 text-base font-bold text-white shadow-xl shadow-red-900/30 transition-all hover:bg-[#b91c1c] active:scale-[0.99] disabled:opacity-60"
+                disabled={busy || placed}
+                aria-live="polite"
+                className={`group relative flex w-full items-center justify-center gap-2.5 overflow-hidden rounded-2xl py-4 text-base font-bold text-white shadow-xl transition-all duration-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-red-300 active:scale-[0.97] ${
+                  placed
+                    ? "bg-emerald-600 shadow-emerald-900/25"
+                    : busy
+                    ? "cursor-wait bg-[#b91c1c] shadow-red-900/20"
+                    : "bg-[#d91e2b] shadow-red-900/30 hover:-translate-y-0.5 hover:bg-[#b91c1c] hover:shadow-2xl hover:shadow-red-900/40"
+                } disabled:cursor-not-allowed`}
               >
-                {busy ? (
+                {!placed && !busy && (
+                  <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+                )}
+                {placed ? (
+                  <CheckCircle2 size={19} className="animate-in zoom-in duration-300" />
+                ) : busy ? (
                   <Loader2 size={18} className="animate-spin" />
                 ) : (
                   <Utensils size={18} />
                 )}
-                <span>Place Order</span>
+                <span className="relative">
+                  {placed ? "Order Placed!" : busy ? "Sending Order..." : "Place Order"}
+                </span>
               </button>
 
               {/* Asian Pagoda Watermark Footer */}

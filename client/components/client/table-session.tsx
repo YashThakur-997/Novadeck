@@ -55,6 +55,7 @@ const STATUS_STYLES: Record<OrderStatus, { bg: string; text: string; label: stri
   PREPARING: { bg: "bg-amber-50 text-amber-700 border-amber-200", text: "text-amber-700", label: "Preparing" },
   READY: { bg: "bg-purple-50 text-purple-700 border-purple-200", text: "text-purple-700", label: "Ready" },
   SERVED: { bg: "bg-emerald-50 text-emerald-700 border-emerald-200", text: "text-emerald-700", label: "Served" },
+  REJECTED: { bg: "bg-red-50 text-red-700 border-red-200", text: "text-red-700", label: "Rejected" },
 };
 
 type ViewMode = "BILL" | "ORDER_DETAILS" | "ORDER_STATUS" | "PAYMENT" | "COMPLETED";
@@ -244,7 +245,7 @@ export default function TableSession({
     );
 
   const updateOrderStatus = async (orderId: string, status: OrderStatus) => {
-    setAction(`status:${orderId}`);
+    setAction(`status:${orderId}:${status}`);
     try {
       const data = await api<{ order: Order }>(
         `/api/client/tables/${sessionId}/orders/${orderId}`,
@@ -424,11 +425,11 @@ export default function TableSession({
     );
   }
 
-  const breakdown = computeSessionBreakdown(session);
-  const discountAmount = Math.round((breakdown.subtotal * discountPercent) / 100);
+  const breakdown = computeSessionBreakdown(session, discountPercent);
+  const discountAmount = breakdown.discount;
   const discountedSubtotal = Math.max(0, breakdown.subtotal - discountAmount);
-  const discountedTax = Math.round(discountedSubtotal * 0.05);
-  const discountedTotal = discountedSubtotal + discountedTax;
+  const discountedTax = breakdown.taxAmount;
+  const discountedTotal = breakdown.total;
 
   const selectedOrder = session.orders.find((o) => o.id === selectedOrderId) ?? session.orders[0];
 
@@ -543,17 +544,22 @@ export default function TableSession({
                 <Button
                   variant="outline"
                   className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 h-11 font-semibold"
-                  onClick={() => updateOrderStatus(selectedOrder.id, "CONFIRMED")}
+                  onClick={() => updateOrderStatus(selectedOrder.id, "REJECTED")}
+                  disabled={Boolean(action?.startsWith(`status:${selectedOrder.id}`))}
                 >
-                  <XCircle className="h-4 w-4 mr-1.5" />
+                  {action === `status:${selectedOrder.id}:REJECTED` ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                  ) : (
+                    <XCircle className="h-4 w-4 mr-1.5" />
+                  )}
                   {t("Reject")}
                 </Button>
                 <Button
                   className="bg-emerald-600 hover:bg-emerald-700 text-white h-11 font-semibold shadow-sm"
                   onClick={() => updateOrderStatus(selectedOrder.id, "CONFIRMED")}
-                  disabled={action === `status:${selectedOrder.id}`}
+                  disabled={Boolean(action?.startsWith(`status:${selectedOrder.id}`))}
                 >
-                  {action === `status:${selectedOrder.id}` ? (
+                  {action === `status:${selectedOrder.id}:CONFIRMED` ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
                   ) : (
                     <CheckCircle2 className="h-4 w-4 mr-1.5" />
@@ -600,6 +606,7 @@ export default function TableSession({
       PREPARING: "Mark as Ready",
       READY: "Order Ready",
       SERVED: "Order Ready",
+      REJECTED: "Rejected",
     };
 
     return (
@@ -645,6 +652,7 @@ export default function TableSession({
                 PREPARING: { title: "Preparing Food", desc: "Chef is cooking your order" },
                 READY: { title: "Food Ready", desc: "Plated & awaiting pickup" },
                 SERVED: { title: "Served to Table", desc: "Delivered to customer" },
+                REJECTED: { title: "Rejected", desc: "Order declined" },
               };
 
               return (

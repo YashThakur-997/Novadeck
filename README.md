@@ -1,6 +1,6 @@
-# NovaDeck — Powered by NexaSaas
+# NexaSaas
 
-> **NovaDeck** is a multi-tenant SaaS platform that turns restaurant table QR codes into a beautiful digital menu experience. Guests scan a QR code, browse the menu, place orders, leave Google reviews, and follow socials — no app download needed.
+> **NexaSaas** is a multi-tenant SaaS platform that turns restaurant table QR codes into a beautiful digital menu experience. Guests scan a QR code, browse the menu, place orders, leave Google reviews, and follow socials — no app download needed.
 
 ---
 

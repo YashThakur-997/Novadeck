@@ -35,10 +35,12 @@ export function computeBillBreakdown(
   if (Array.isArray(orders)) {
     for (const itemOrOrder of orders) {
       if ("items" in itemOrOrder && Array.isArray(itemOrOrder.items)) {
+        if (itemOrOrder.status === "REJECTED") continue;
         for (const it of itemOrOrder.items) {
           rawSubtotal += Number(it.price || 0) * (it.quantity || 1);
         }
       } else if ("price" in itemOrOrder) {
+        if (itemOrOrder.status === "REJECTED") continue;
         rawSubtotal += Number(itemOrOrder.price || 0) * (itemOrOrder.quantity || 1);
       }
     }

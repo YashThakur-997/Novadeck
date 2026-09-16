@@ -1,0 +1,17 @@
+{
+  "name": "Novadeck — Restaurant QR Menu & Ordering",
+  "short_name": "Novadeck",
+  "description": "Digital table ordering, QR menu, and restaurant management platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#059669",
+  "icons": [
+    {
+      "src": "/globe.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

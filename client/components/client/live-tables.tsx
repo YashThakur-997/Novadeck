@@ -505,11 +505,11 @@ export default function LiveTables() {
 {t("Cancel")}
                   </button>
                   <button
-                    disabled={actionBusy || !targetTableNum || availableTableNumbers.length === 0}
-                    onClick={handleTransferTable}
+                    disabled={actionBusy}
+                    onClick={() => handleStartSession(creatingForTable)}
                     className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
                   >
-                    {actionBusy ? t("Transferring…") : t("Move to Table {num}", { num: targetTableNum ?? "" })}
+                    {actionBusy ? t("Opening…") : t("Open Table")}
                   </button>
                 </div>
               </div>

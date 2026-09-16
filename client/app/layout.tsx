@@ -1,9 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Inter, Caveat, Ma_Shan_Zheng } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { AuthProvider } from "@/lib/auth-context";
-
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 const caveat = Caveat({
@@ -28,10 +27,16 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   title: "Chinese Hub 04 — Digital Menu & Ordering",
   description:
     "Scan table QR code to browse our delicious Chinese delicacies, order to your table, and track live status.",
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({
@@ -53,8 +58,17 @@ export default function RootLayout({
         "font-sans"
       )}
     >
+      <head>
+        <link rel="apple-touch-icon" href="/globe.svg" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+      </head>
       <body className="min-h-full flex flex-col">
         <AuthProvider>{children}</AuthProvider>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}`,
+          }}
+        />
       </body>
     </html>
   );

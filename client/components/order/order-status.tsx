@@ -12,6 +12,7 @@ import {
   Receipt,
   Smile,
   Utensils,
+  XCircle,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Restaurant } from "@/lib/api";
@@ -53,7 +54,8 @@ export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) 
     }
   }, [session, slug, router]);
 
-  const allOrders = session?.orders ?? [];
+  const rejectedOrders = (session?.orders ?? []).filter((o) => o.status === "REJECTED");
+  const allOrders = (session?.orders ?? []).filter((o) => o.status !== "REJECTED");
   const latestOrder = allOrders.length ? allOrders[allOrders.length - 1] : null;
 
   // Flatten items for receipt breakdown
@@ -144,6 +146,37 @@ export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) 
                   Your order has been received and sent to the kitchen.
                 </p>
               </div>
+
+              {rejectedOrders.length > 0 && (
+                <div className="mt-6 rounded-2xl border border-red-500/30 bg-red-950/35 p-4">
+                  <div className="flex items-start gap-3">
+                    <XCircle className="mt-0.5 shrink-0 text-red-400" size={20} />
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-extrabold text-red-200">
+                        Order Cancelled
+                      </h2>
+                      <p className="mt-1 text-xs leading-relaxed text-red-300">
+                        The restaurant cancelled the following order. It was not added to your bill.
+                      </p>
+                      <div className="mt-3 space-y-1.5">
+                        {rejectedOrders.map((order) => (
+                          <div key={order.id} className="flex items-start justify-between gap-3 text-xs">
+                            <span className="font-semibold text-red-100">
+                              {order.items.map((item) => `${item.quantity} x ${item.name}`).join(", ")}
+                            </span>
+                            <span className="shrink-0 text-red-300">
+                              {new Date(order.createdAt).toLocaleTimeString("en-IN", {
+                                hour: "numeric",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* 4-Step Timeline Stepper matching Screen 6 */}
               <div className="mt-8 px-1">

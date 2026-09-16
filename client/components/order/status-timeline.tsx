@@ -9,6 +9,7 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
   PREPARING: "Preparing",
   READY: "Ready",
   SERVED: "Served",
+  REJECTED: "Rejected",
 };
 
 export default function StatusTimeline({

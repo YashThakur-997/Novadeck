@@ -11,39 +11,30 @@ import {
   X,
 } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Restaurant } from "@/lib/api";
 import { computeCartTotal, formatPrice } from "@/lib/order-api";
 import { useOrder } from "@/lib/order-context";
 import OrderScaffold from "./order-scaffold";
+import OfferMarquee from "./offer-marquee";
 import QtyStepper from "./qty-stepper";
 import { VegBadge } from "./chinese-hub-brand";
 
-export default function OrderMenu({
-  restaurant,
-  browseOnly = false,
-  onContinue,
-}: {
-  restaurant: Restaurant;
-  browseOnly?: boolean;
-  onContinue?: () => void;
-}) {
+export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
   const router = useRouter();
-  const { slug, hydrated, sessionId, tableNumber, cart, addToCart, setQty } =
-    useOrder();
+  const { slug, tableNumber, cart, addToCart, setQty } = useOrder();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<string>("ALL");
-  const [showSearchInput, setShowSearchInput] = useState(true);
 
-  useEffect(() => {
-    if (hydrated && !sessionId && !browseOnly) {
-      router.replace(`/${slug}/order`);
-    }
-  }, [hydrated, sessionId, browseOnly, slug, router]);
-
-  const allCategories = restaurant.categories || [];
-  const allItems = allCategories.flatMap((c) => c.items);
+  const allCategories = useMemo(
+    () => restaurant.categories || [],
+    [restaurant.categories]
+  );
+  const allItems = useMemo(
+    () => allCategories.flatMap((c) => c.items),
+    [allCategories]
+  );
 
   // Filter items based on active category & search query
   const filteredCategories = useMemo(() => {
@@ -78,39 +69,40 @@ export default function OrderMenu({
   return (
     <OrderScaffold
       restaurant={restaurant}
-      title={browseOnly ? restaurant.name : tableNumber ? `Table ${tableNumber}` : "Chinese Hub 04"}
-      subtitle={browseOnly ? "Browse Our Menu" : "Our Menu"}
+      title={tableNumber ? `Table ${tableNumber}` : restaurant.name}
+      subtitle="Our Menu"
       backTo={`/${slug}/order`}
-      showBack={!browseOnly}
+      showBack={false}
       theme="dark"
       rightElement={
-        !browseOnly ? (
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => router.push(`/${slug}/order/status`)}
+            className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-stone-200 shadow-xs hover:bg-white/10 active:scale-95 transition-all"
+            title="View Live Order Status"
+          >
+            <ClipboardList size={15} className="text-[#d91e2b]" />
+            <span className="hidden sm:inline">Orders</span>
+          </button>
+          {count > 0 && (
             <button
-              onClick={() => router.push(`/${slug}/order/status`)}
-              className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-stone-200 shadow-xs hover:bg-white/10 active:scale-95 transition-all"
-              title="View Live Order Status"
+              onClick={() => router.push(`/${slug}/order/cart`)}
+              className="relative flex size-9 items-center justify-center rounded-xl bg-[#d91e2b] text-white shadow-md active:scale-95 transition-all"
+              aria-label="Cart"
             >
-              <ClipboardList size={15} className="text-[#d91e2b]" />
-              <span className="hidden sm:inline">Orders</span>
+              <ShoppingBag size={17} />
+              <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-black text-[#d91e2b] shadow">
+                {count}
+              </span>
             </button>
-            {count > 0 && (
-              <button
-                onClick={() => router.push(`/${slug}/order/cart`)}
-                className="relative flex size-9 items-center justify-center rounded-xl bg-[#d91e2b] text-white shadow-md active:scale-95 transition-all"
-                aria-label="Cart"
-              >
-                <ShoppingBag size={17} />
-                <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-black text-[#d91e2b] shadow">
-                  {count}
-                </span>
-              </button>
-            )}
-          </div>
-        ) : null
+          )}
+        </div>
       }
     >
       <div className="px-4 pt-3 pb-28">
+        {/* Auto-scrolling offer banners (hidden when the restaurant has none) */}
+        <OfferMarquee slug={slug} />
+
         {/* Search Bar matching Screen 3 */}
         <div className="relative">
           <Search
@@ -198,13 +190,9 @@ export default function OrderMenu({
                         {/* Clickable item details */}
                         <div
                           onClick={() =>
-                            browseOnly
-                              ? undefined
-                              : router.push(`/${slug}/order/item/${item.id}`)
+                            router.push(`/${slug}/order/item/${item.id}`)
                           }
-                          className={`flex min-w-0 flex-1 items-center gap-3 ${
-                            browseOnly ? "" : "cursor-pointer"
-                          }`}
+                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3"
                         >
                           {/* Dish Image Thumbnail */}
                           <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-zinc-800">
@@ -246,24 +234,22 @@ export default function OrderMenu({
                         </div>
 
                         {/* Circular Red Plus Button / Stepper */}
-                        {!browseOnly && (
-                          <div className="shrink-0">
-                            {qty > 0 ? (
-                              <QtyStepper
-                                qty={qty}
-                                onChange={(n) => setQty(item.id, n)}
-                              />
-                            ) : (
-                              <button
-                                onClick={() => addToCart(item.id)}
-                                aria-label={`Add ${item.name} to cart`}
-                                className="flex size-8 sm:size-9 items-center justify-center rounded-full bg-[#d91e2b] text-white shadow-md shadow-red-950/60 transition-all hover:bg-[#b91c1c] active:scale-90"
-                              >
-                                <Plus size={18} strokeWidth={2.5} />
-                              </button>
-                            )}
-                          </div>
-                        )}
+                        <div className="shrink-0">
+                          {qty > 0 ? (
+                            <QtyStepper
+                              qty={qty}
+                              onChange={(n) => setQty(item.id, n)}
+                            />
+                          ) : (
+                            <button
+                              onClick={() => addToCart(item.id)}
+                              aria-label={`Add ${item.name} to cart`}
+                              className="flex size-8 sm:size-9 items-center justify-center rounded-full bg-[#d91e2b] text-white shadow-md shadow-red-950/60 transition-all hover:bg-[#b91c1c] active:scale-90"
+                            >
+                              <Plus size={18} strokeWidth={2.5} />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
@@ -274,7 +260,7 @@ export default function OrderMenu({
         )}
 
         {/* Floating Bottom Cart Pill matching Screen 3 */}
-        {!browseOnly && count > 0 && (
+        {count > 0 && (
           <div className="fixed inset-x-0 bottom-0 z-30 pb-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none">
             <div className="mx-auto max-w-md px-4 pointer-events-auto">
               <button
@@ -291,27 +277,6 @@ export default function OrderMenu({
                 </span>
                 <span className="flex items-center gap-1 text-sm font-extrabold">
                   View Cart
-                  <ChevronRight size={18} strokeWidth={2.5} />
-                </span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Floating Continue CTA while browsing in read-only mode */}
-        {browseOnly && (
-          <div className="fixed inset-x-0 bottom-0 z-30 pb-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none">
-            <div className="mx-auto max-w-md px-4 pointer-events-auto">
-              <button
-                onClick={onContinue}
-                className="flex w-full items-center justify-between rounded-2xl bg-[#d91e2b] px-5 py-4 text-white shadow-2xl shadow-red-950/80 transition-all hover:bg-[#b91c1c] active:scale-[0.99]"
-              >
-                <span className="flex items-center gap-2.5 text-sm font-extrabold">
-                  <Utensils size={18} />
-                  <span>Continue to Ordering</span>
-                </span>
-                <span className="flex items-center gap-1 text-sm font-extrabold">
-                  Select Table
                   <ChevronRight size={18} strokeWidth={2.5} />
                 </span>
               </button>

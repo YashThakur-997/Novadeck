@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Star, Copy, Check, ExternalLink, Sparkles, MessageSquareHeart } from "lucide-react";
 import type { Restaurant } from "@/lib/api";
 import { generateReview } from "@/lib/review-generator";
-import { cn } from "@/lib/utils";
+import { cn, copyText } from "@/lib/utils";
 
 const starLabels = [
   "1/5 • Terrible experience",
@@ -57,12 +57,9 @@ export default function ReviewTab({ restaurant }: ReviewTabProps) {
 
   const handleCopy = async () => {
     if (!reviewText) return;
-    try {
-      await navigator.clipboard.writeText(reviewText);
+    if (await copyText(reviewText)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // clipboard unavailable
     }
   };
 
@@ -73,11 +70,7 @@ export default function ReviewTab({ restaurant }: ReviewTabProps) {
   const handlePost = async () => {
     if (!reviewText) return;
     if (googleReviewUrl) {
-      try {
-        await navigator.clipboard.writeText(reviewText);
-      } catch {
-        // clipboard unavailable
-      }
+      await copyText(reviewText);
       window.open(googleReviewUrl, "_blank", "noopener,noreferrer");
       setPosted(true);
       setCopied(true);

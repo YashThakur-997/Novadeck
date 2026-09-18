@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getRestaurant } from "@/lib/api";
-import OrderEntry from "@/components/order/order-entry";
+import OrderMenu from "@/components/order/order-menu";
 
 export default async function OrderEntryPage({
   params,
@@ -16,5 +16,5 @@ export default async function OrderEntryPage({
     notFound();
   }
 
-  return <OrderEntry restaurant={restaurant} />;
+  return <OrderMenu restaurant={restaurant} />;
 }

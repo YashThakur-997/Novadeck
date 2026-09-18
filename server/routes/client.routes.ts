@@ -12,6 +12,10 @@ import {
   getRestaurantSettings,
   updateRestaurantSettings,
   getUploadSignature,
+  listOffers,
+  createOffer,
+  updateOffer,
+  deleteOffer,
 } from "../controllers/client.controller";
 import {
   listTables,
@@ -53,6 +57,12 @@ router.get("/items", getMenuItems);
 router.post("/items", createMenuItem);
 router.patch("/items/:id", updateMenuItem);
 router.delete("/items/:id", deleteMenuItem);
+
+// Offers (promotional banners)
+router.get("/offers", listOffers);
+router.post("/offers", createOffer);
+router.patch("/offers/:id", updateOffer);
+router.delete("/offers/:id", deleteOffer);
 
 // Live tables / orders
 router.get("/tables", listTables);

@@ -129,7 +129,7 @@ export const DEFAULT_CHINESE_HUB_RESTAURANT: Restaurant = {
 export async function getRestaurant(slug: string): Promise<Restaurant> {
   try {
     const res = await fetch(`${API_BASE}/api/${slug}`, {
-      cache: "no-store",
+      next: { revalidate: 30 },
     });
 
     if (!res.ok) {

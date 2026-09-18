@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   CheckCircle2,
   Loader2,
   Minus,
@@ -12,33 +11,37 @@ import {
   Utensils,
 } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Restaurant } from "@/lib/api";
-import { computeCartTotal, formatPrice, placeOrder } from "@/lib/order-api";
+import {
+  computeCartTotal,
+  formatPrice,
+  placeOrder,
+  type TableSession,
+} from "@/lib/order-api";
 import { useOrder } from "@/lib/order-context";
 import OrderScaffold from "./order-scaffold";
+import TablePickerSheet from "./table-picker-sheet";
 import { OrientalWatermarkFooter } from "./chinese-hub-brand";
 
 export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
   const router = useRouter();
   const {
     slug,
-    hydrated,
     sessionId,
     tableNumber,
     cart,
     setQty,
     clearCart,
+    setSession,
+    resetSession,
   } = useOrder();
 
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [placed, setPlaced] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (hydrated && !sessionId) router.replace(`/${slug}/order`);
-  }, [hydrated, sessionId, slug, router]);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const allItems = restaurant.categories.flatMap((c) => c.items);
   const rows = allItems
@@ -49,30 +52,55 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
     rows.map((r) => ({ price: r.item.price, quantity: r.qty }))
   );
 
-  const handlePlaceOrder = async () => {
-    if (!sessionId || rows.length === 0) return;
+  const placeOrderWithSession = async (sid: string) => {
+    if (rows.length === 0) return;
     setBusy(true);
     setError(null);
     try {
       await placeOrder(
         slug,
-        sessionId,
+        sid,
         rows.map((r) => ({ menuItemId: r.item.id, quantity: r.qty })),
         note.trim() || undefined
       );
       setPlaced(true);
       clearCart();
-      window.setTimeout(() => router.replace(`/${slug}/order/status`), 750);
+      setPickerOpen(false);
+      window.setTimeout(() => router.replace(`/${slug}/order/status`), 150);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not place your order"
-      );
-      setBusy(false);
+      const message =
+        err instanceof Error ? err.message : "Could not place your order";
+      if (/(not found|already closed|expired)/i.test(message)) {
+        // The stored session was closed elsewhere (e.g. by staff). Drop it and
+        // let the guest pick a fresh table instead of hitting a dead end.
+        resetSession();
+        setBusy(false);
+        setPickerOpen(true);
+      } else {
+        setError(message);
+        setBusy(false);
+      }
     }
   };
 
+  const handlePlaceOrder = () => {
+    if (rows.length === 0) return;
+    setError(null);
+    if (sessionId) {
+      void placeOrderWithSession(sessionId);
+    } else {
+      setPickerOpen(true);
+    }
+  };
+
+  const handleSessionReady = (session: TableSession) => {
+    setSession(session.id, session.tableNumber);
+    void placeOrderWithSession(session.id);
+  };
+
   return (
-    <OrderScaffold
+    <>
+      <OrderScaffold
       restaurant={restaurant}
       title="Your Cart"
       subtitle={tableNumber ? `Table ${tableNumber}` : undefined}
@@ -241,7 +269,13 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
                   <Utensils size={18} />
                 )}
                 <span className="relative">
-                  {placed ? "Order Placed!" : busy ? "Sending Order..." : "Place Order"}
+                  {placed
+                    ? "Order Placed!"
+                    : busy
+                    ? "Sending Order..."
+                    : sessionId
+                    ? "Place Order"
+                    : "Select Table & Order"}
                 </span>
               </button>
 
@@ -252,5 +286,15 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
         )}
       </div>
     </OrderScaffold>
+
+      <TablePickerSheet
+        open={pickerOpen}
+        onClose={() => {
+          if (!busy) setPickerOpen(false);
+        }}
+        restaurant={restaurant}
+        onSessionReady={handleSessionReady}
+      />
+    </>
   );
 }

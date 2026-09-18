@@ -145,36 +145,19 @@ export async function fetchTableAvailability(
 
 export async function createOrJoinSession(
   slug: string,
-  tableNumber: number
+  tableNumber: number,
+  opts?: { rejectIfOccupied?: boolean }
 ): Promise<TableSession> {
-  try {
-    const res = await fetch(`${getApiBase()}/${slug}/sessions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tableNumber }),
-    });
-    if (!res.ok) throw new Error(await parseError(res));
-    return (await res.json()).session as TableSession;
-  } catch (err) {
-    console.warn("[createOrJoinSession] Offline fallback session created:", err);
-    return {
-      id: `local-session-${Date.now()}`,
+  const res = await fetch(`${getApiBase()}/${slug}/sessions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
       tableNumber,
-      orderType: "DINE_IN",
-      status: "OPEN",
-      customerName: null,
-      customerWhatsApp: null,
-      paymentMethod: null,
-      paymentReceived: false,
-      paymentReceivedAt: null,
-      note: null,
-      startedAt: new Date().toISOString(),
-      closedAt: null,
-      restaurantId: "chinese-hub-04",
-      orders: [],
-      billTotal: "0",
-    };
-  }
+      ...(opts?.rejectIfOccupied ? { rejectIfOccupied: true } : {}),
+    }),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()).session as TableSession;
 }
 
 export async function switchTableSession(
@@ -204,10 +187,12 @@ export async function releaseTableSession(
 
 export async function fetchSession(
   slug: string,
-  sessionId: string
+  sessionId: string,
+  signal?: AbortSignal
 ): Promise<TableSession> {
   const res = await fetch(`${getApiBase()}/${slug}/sessions/${sessionId}`, {
     cache: "no-store",
+    signal,
   });
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()).session as TableSession;

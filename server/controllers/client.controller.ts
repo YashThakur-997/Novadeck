@@ -331,3 +331,120 @@ export const getUploadSignature = async (req: AuthRequest, res: Response) => {
     return res.status(500).json({ error: "Internal server error" });
   }
 };
+
+// ─── OFFERS (promotional banners) ──────────────────────────
+
+export const listOffers = async (req: AuthRequest, res: Response) => {
+  try {
+    const offers = await prisma.offer.findMany({
+      where: { restaurantId: req.user!.restaurantId! },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      include: { menuItem: { select: { id: true, name: true } } },
+    });
+    return res.json({ offers });
+  } catch (error) {
+    console.error("Error fetching offers:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const createOffer = async (req: AuthRequest, res: Response) => {
+  try {
+    const { title, subtitle, imageUrl, menuItemId, isActive, sortOrder } =
+      req.body;
+
+    if (!title || !imageUrl) {
+      return res
+        .status(400)
+        .json({ error: "Offer title and image are required" });
+    }
+
+    if (menuItemId) {
+      const item = await prisma.menuItem.findFirst({
+        where: { id: menuItemId, restaurantId: req.user!.restaurantId! },
+      });
+      if (!item) {
+        return res.status(400).json({ error: "Linked menu item not found" });
+      }
+    }
+
+    const offer = await prisma.offer.create({
+      data: {
+        title,
+        subtitle,
+        imageUrl,
+        menuItemId: menuItemId || null,
+        isActive: isActive ?? true,
+        sortOrder: sortOrder ?? 0,
+        restaurantId: req.user!.restaurantId!,
+      },
+    });
+
+    return res.status(201).json(offer);
+  } catch (error) {
+    console.error("Error creating offer:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const updateOffer = async (req: AuthRequest, res: Response) => {
+  try {
+    const id = req.params.id as string;
+    const { title, subtitle, imageUrl, menuItemId, isActive, sortOrder } =
+      req.body;
+
+    const existing = await prisma.offer.findFirst({
+      where: { id, restaurantId: req.user!.restaurantId! },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: "Offer not found" });
+    }
+
+    if (menuItemId) {
+      const item = await prisma.menuItem.findFirst({
+        where: { id: menuItemId, restaurantId: req.user!.restaurantId! },
+      });
+      if (!item) {
+        return res.status(400).json({ error: "Linked menu item not found" });
+      }
+    }
+
+    const offer = await prisma.offer.update({
+      where: { id },
+      data: {
+        ...(title !== undefined && { title }),
+        ...(subtitle !== undefined && { subtitle }),
+        ...(imageUrl !== undefined && { imageUrl }),
+        ...(menuItemId !== undefined && { menuItemId: menuItemId || null }),
+        ...(isActive !== undefined && { isActive }),
+        ...(sortOrder !== undefined && { sortOrder }),
+      },
+    });
+
+    return res.json(offer);
+  } catch (error) {
+    console.error("Error updating offer:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+export const deleteOffer = async (req: AuthRequest, res: Response) => {
+  try {
+    const id = req.params.id as string;
+
+    const existing = await prisma.offer.findFirst({
+      where: { id, restaurantId: req.user!.restaurantId! },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: "Offer not found" });
+    }
+
+    await prisma.offer.delete({ where: { id } });
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("Error deleting offer:", error);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};

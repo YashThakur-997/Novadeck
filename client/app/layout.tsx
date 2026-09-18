@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Inter, Caveat, Ma_Shan_Zheng } from "next/font/google";
+import { Caveat, Inter, Ma_Shan_Zheng } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { AuthProvider } from "@/lib/auth-context";
@@ -15,16 +15,6 @@ const maShanZheng = Ma_Shan_Zheng({
   subsets: ["latin"],
   variable: "--font-mashan",
   weight: "400",
-});
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
 });
 
 export const viewport: Viewport = {
@@ -50,8 +40,6 @@ export default function RootLayout({
       className={cn(
         "h-full",
         "antialiased",
-        geistSans.variable,
-        geistMono.variable,
         inter.variable,
         caveat.variable,
         maShanZheng.variable,

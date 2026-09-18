@@ -25,17 +25,13 @@ export default function ItemDetails({
   item: MenuItem;
 }) {
   const router = useRouter();
-  const { slug, hydrated, sessionId, cart, setQty } = useOrder();
+  const { slug, hydrated, cart, setQty } = useOrder();
 
   const [qty, setLocalQty] = useState<number>(1);
   const [lessSpicy, setLessSpicy] = useState(false);
   const [extraSauce, setExtraSauce] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
   const [addedSuccess, setAddedSuccess] = useState(false);
-
-  useEffect(() => {
-    if (hydrated && !sessionId) router.replace(`/${slug}/order`);
-  }, [hydrated, sessionId, slug, router]);
 
   useEffect(() => {
     if (hydrated && cart[item.id]) {

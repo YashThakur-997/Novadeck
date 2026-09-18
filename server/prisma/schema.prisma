@@ -72,6 +72,7 @@ model Restaurant {
   sessions      TableSession[]
   orders        Order[]
   waiterCalls   WaiterCall[]
+  offers        Offer[]
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -113,11 +114,35 @@ model MenuItem {
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
+  offers       Offer[]
+
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
   @@index([restaurantId])
   @@index([categoryId])
+}
+
+// OFFER = promotional banner card shown in the customer menu marquee
+model Offer {
+  id         String    @id @default(uuid())
+  title      String
+  subtitle   String?
+  imageUrl   String
+  isActive   Boolean   @default(true)
+  sortOrder  Int       @default(0)
+
+  // Optional deep-link: tapping the banner opens a specific menu item
+  menuItemId String?
+  menuItem   MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([restaurantId])
 }
 
 // TABLE SESSION (one customer stay at a table)

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  BadgePercent,
   CreditCard,
   Grid,
   LayoutDashboard,
@@ -16,6 +17,7 @@ import PaymentsPanel from "./payments-panel";
 import LiveTables from "./live-tables";
 import MenuManager from "./menu-manager";
 import SettingsForm from "./settings-form";
+import OffersPanel from "./offers-panel";
 import OrderNotificationToast from "./order-notification-toast";
 import WaiterCallToast from "./waiter-call-toast";
 import { LanguageProvider } from "@/lib/i18n";
@@ -25,6 +27,7 @@ type Tab =
   | "dashboard"
   | "orders"
   | "menu"
+  | "offers"
   | "payments"
   | "settings";
 
@@ -40,6 +43,7 @@ function ClientDashboard() {
           { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
           { id: "orders", label: "Orders", icon: ShoppingBag },
           { id: "menu", label: "Menu", icon: UtensilsCrossed },
+          { id: "offers", label: "Offers", icon: BadgePercent },
           { id: "payments", label: "Payments", icon: CreditCard },
           { id: "settings", label: "Settings", icon: SettingsIcon },
         ]}
@@ -54,6 +58,8 @@ function ClientDashboard() {
           <OrdersPanel />
         ) : active === "menu" ? (
           <MenuManager />
+        ) : active === "offers" ? (
+          <OffersPanel />
         ) : active === "payments" ? (
           <PaymentsPanel />
         ) : (

@@ -53,6 +53,7 @@
   --animate-wiggle: wiggle 0.45s ease-in-out;
   --animate-glow: glow 6s ease-in-out infinite;
   --animate-float: float 7s ease-in-out infinite;
+  --animate-marquee: marquee 15s linear infinite;
 
   @keyframes float {
     0%,
@@ -61,6 +62,15 @@
     }
     50% {
       transform: translateY(-10px);
+    }
+  }
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
     }
   }
 
@@ -199,5 +209,14 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* The dish marquee is decorative but motion drivers explicitly want the
+   infinite loop preserved even when reduced-motion is enabled. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation-duration: 15s !important;
+    animation-iteration-count: infinite !important;
   }
 }

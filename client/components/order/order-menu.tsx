@@ -16,6 +16,7 @@ import type { Restaurant } from "@/lib/api";
 import { computeCartTotal, formatPrice } from "@/lib/order-api";
 import { useOrder } from "@/lib/order-context";
 import OrderScaffold from "./order-scaffold";
+import OfferMarquee from "./offer-marquee";
 import QtyStepper from "./qty-stepper";
 import { VegBadge } from "./chinese-hub-brand";
 
@@ -99,6 +100,9 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
       }
     >
       <div className="px-4 pt-3 pb-28">
+        {/* Auto-scrolling offer banners (hidden when the restaurant has none) */}
+        <OfferMarquee slug={slug} />
+
         {/* Search Bar matching Screen 3 */}
         <div className="relative">
           <Search

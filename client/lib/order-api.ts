@@ -204,10 +204,12 @@ export async function releaseTableSession(
 
 export async function fetchSession(
   slug: string,
-  sessionId: string
+  sessionId: string,
+  signal?: AbortSignal
 ): Promise<TableSession> {
   const res = await fetch(`${getApiBase()}/${slug}/sessions/${sessionId}`, {
     cache: "no-store",
+    signal,
   });
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()).session as TableSession;

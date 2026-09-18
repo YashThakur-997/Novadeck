@@ -6,7 +6,6 @@ import {
   Check,
   CheckCircle2,
   Heart,
-  Loader2,
   Minus,
   Plus,
   ShoppingBag,
@@ -32,7 +31,6 @@ export default function ItemDetails({
   const [lessSpicy, setLessSpicy] = useState(false);
   const [extraSauce, setExtraSauce] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [addedSuccess, setAddedSuccess] = useState(false);
 
   useEffect(() => {
@@ -46,12 +44,11 @@ export default function ItemDetails({
   }, [hydrated, cart, item.id]);
 
   const handleAddToCart = () => {
-    setBusy(true);
-    setQty(item.id, qty);
     setAddedSuccess(true);
+    setQty(item.id, qty);
     setTimeout(() => {
       router.push(`/${slug}/order/menu`);
-    }, 300);
+    }, 150);
   };
 
   const extraPrice = extraSauce ? 20 : 0;
@@ -212,12 +209,10 @@ export default function ItemDetails({
           <div className="mx-auto max-w-md px-4 pointer-events-auto">
             <button
               onClick={handleAddToCart}
-              disabled={busy}
+              disabled={addedSuccess}
               className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#d91e2b] py-4 text-base font-bold text-white shadow-2xl shadow-red-950/80 transition-all hover:bg-[#b91c1c] active:scale-[0.99] disabled:opacity-60"
             >
-              {busy ? (
-                <Loader2 size={18} className="animate-spin" />
-              ) : addedSuccess ? (
+              {addedSuccess ? (
                 <Check size={18} strokeWidth={3} />
               ) : (
                 <ShoppingBag size={18} />

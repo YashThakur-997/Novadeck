@@ -13,6 +13,7 @@ import {
   Check,
 } from "lucide-react";
 import { useState } from "react";
+import { copyText } from "@/lib/utils";
 import type { Restaurant } from "@/lib/api";
 
 interface SocialsTabProps {
@@ -101,20 +102,22 @@ export default function SocialsTab({ restaurant }: SocialsTabProps) {
 
   const handleShare = async () => {
     if (typeof window === "undefined") return;
-    try {
-      if (navigator.share) {
+    if (navigator.share) {
+      try {
         await navigator.share({
           title: restaurant.name,
           text: `Check out ${restaurant.name} menu and socials on NovaDeck!`,
           url: window.location.href,
         });
-      } else {
-        await navigator.clipboard.writeText(window.location.href);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+        return;
+      } catch {
+        // Share sheet dismissed/cancelled — fall through to clipboard copy.
       }
-    } catch {
-      // User cancelled share
+    }
+    const ok = await copyText(window.location.href);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
   };
 

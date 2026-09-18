@@ -43,7 +43,7 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
 
   useEffect(() => {
     if (step !== "splash" || resuming) return;
-    const timer = window.setTimeout(() => setStep("browse"), 3000);
+    const timer = window.setTimeout(() => setStep("browse"), 600);
     return () => window.clearTimeout(timer);
   }, [resuming, step]);
 
@@ -59,18 +59,19 @@ export default function OrderEntry({ restaurant }: { restaurant: Restaurant }) {
     }
   }, [slug]);
 
-  // Only fetch/poll table availability when the user is actually on the
-  // table-selection step. This prevents noisy warnings on the splash screen
-  // when the backend proxy hasn't warmed up yet.
+  // Only fetch/poll table availability when the picker is visible. This also
+  // covers resuming sessions (step stays "splash", but the picker is shown),
+  // so returning customers never get stuck on the loading spinner.
+  const showTablePicker = step === "select_table" || resuming;
   useEffect(() => {
-    if (step !== "select_table") return;
+    if (!showTablePicker) return;
     const initial = setTimeout(() => void load(), 0);
     const timer = setInterval(load, 8000);
     return () => {
       clearTimeout(initial);
       clearInterval(timer);
     };
-  }, [load, step]);
+  }, [load, showTablePicker]);
 
   const handleTableSelect = async (tableNum: number) => {
     if (busy !== null) return;

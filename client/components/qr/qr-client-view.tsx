@@ -20,7 +20,7 @@ import MenuTab from "./menu-tab";
 import ReviewTab from "./review-tab";
 import SocialsTab from "./socials-tab";
 import WaiterBell from "./waiter-bell";
-import { cn } from "@/lib/utils";
+import { cn, copyText } from "@/lib/utils";
 
 const DEFAULT_ACCENT = "#16a34a";
 
@@ -55,20 +55,22 @@ export default function QRClientView({
 
   const handleShare = async () => {
     if (typeof window === "undefined") return;
-    try {
-      if (navigator.share) {
+    if (navigator.share) {
+      try {
         await navigator.share({
           title: restaurant.name,
           text: `Check out ${restaurant.name} on NovaDeck!`,
           url: window.location.href,
         });
-      } else {
-        await navigator.clipboard.writeText(window.location.href);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+        return;
+      } catch {
+        // Share sheet dismissed/cancelled — fall through to clipboard copy.
       }
-    } catch {
-      // User cancelled
+    }
+    const ok = await copyText(window.location.href);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
   };
 

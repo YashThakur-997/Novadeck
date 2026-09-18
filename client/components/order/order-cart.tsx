@@ -62,7 +62,7 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
       );
       setPlaced(true);
       clearCart();
-      window.setTimeout(() => router.replace(`/${slug}/order/status`), 750);
+      window.setTimeout(() => router.replace(`/${slug}/order/status`), 150);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not place your order"

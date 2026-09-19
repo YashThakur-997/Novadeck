@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Check, Loader2, MapPin, RefreshCw, X } from "lucide-react";
 import type { Restaurant } from "@/lib/api";
 import {
@@ -14,6 +14,7 @@ interface TablePickerSheetProps {
   onClose: () => void;
   restaurant: Restaurant;
   onSessionReady: (session: TableSession) => void;
+  accent?: string;
 }
 
 export default function TablePickerSheet({
@@ -21,6 +22,7 @@ export default function TablePickerSheet({
   onClose,
   restaurant,
   onSessionReady,
+  accent = "#d91e2b",
 }: TablePickerSheetProps) {
   const [tables, setTables] = useState<{ number: number; available: boolean }[]>([]);
   const [loading, setLoading] = useState(false);
@@ -96,7 +98,10 @@ export default function TablePickerSheet({
   const occupiedCount = tables.filter((t) => !t.available).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center"
+      style={{ "--accent": accent } as CSSProperties}
+    >
       <div
         className="absolute inset-0 bg-black/70 backdrop-blur-sm"
         onClick={busy ? undefined : onClose}
@@ -109,7 +114,7 @@ export default function TablePickerSheet({
         <div className="mt-4 flex items-center justify-between">
           <div>
             <h2 className="flex items-center gap-2 text-base font-black text-stone-100">
-              <MapPin size={17} className="text-[#d91e2b]" />
+              <MapPin size={17} className="text-[var(--accent)]" />
               {restaurant.name}
             </h2>
             <p className="mt-0.5 text-xs text-stone-400">
@@ -136,7 +141,7 @@ export default function TablePickerSheet({
             <button
               onClick={refresh}
               disabled={loading || busy}
-              className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#d91e2b] hover:bg-white/5 disabled:opacity-50"
+              className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[var(--accent)] hover:bg-white/5 disabled:opacity-50"
             >
               <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
               Refresh
@@ -163,7 +168,7 @@ export default function TablePickerSheet({
                     className={`relative flex flex-col items-center justify-center rounded-2xl border py-3.5 text-sm font-black transition-all ${
                       t.available
                         ? isSel
-                          ? "border-[#d91e2b] bg-[#d91e2b] text-white shadow-lg shadow-red-950/50"
+                          ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-lg shadow-red-950/50"
                           : "border-white/10 bg-white/5 text-stone-100 hover:border-white/25 hover:bg-white/10 active:scale-95"
                         : "border-white/5 bg-white/[0.02] text-stone-600 cursor-not-allowed"
                     }`}
@@ -200,8 +205,8 @@ export default function TablePickerSheet({
           disabled={selected == null || busy || loading}
           className={`mt-5 flex w-full items-center justify-center gap-2.5 rounded-2xl py-4 text-sm font-black text-white shadow-xl transition-all active:scale-[0.97] ${
             busy
-              ? "cursor-wait bg-[#b91c1c]"
-              : "bg-[#d91e2b] hover:bg-[#b91c1c] shadow-red-900/30"
+              ? "cursor-wait bg-[var(--accent)]"
+              : "bg-[var(--accent)] hover:bg-[var(--accent)] shadow-red-900/30"
           } disabled:cursor-not-allowed disabled:opacity-50`}
         >
           {busy ? (

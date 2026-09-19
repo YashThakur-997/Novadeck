@@ -105,33 +105,34 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
       title="Your Cart"
       subtitle={tableNumber ? `Table ${tableNumber}` : undefined}
       backTo={`/${slug}/order/menu`}
-      theme="light"
+      theme="dark"
+      showBack={false}
       rightElement={
         rows.length > 0 ? (
           <button
             onClick={clearCart}
-            className="text-xs font-bold text-[#d91e2b] hover:underline px-2 py-1"
+            className="text-xs font-bold text-[var(--accent)] hover:underline px-2 py-1"
           >
             Clear All
           </button>
         ) : null
       }
     >
-      <div className="px-4 pt-3 pb-8 flex flex-col justify-between min-h-[calc(100vh-60px)]">
+      <div className="px-4 pt-3 pb-24 flex flex-col justify-between min-h-[calc(100vh-60px)]">
         {rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center flex-1">
-            <div className="flex size-16 items-center justify-center rounded-2xl bg-red-100/60 text-[#d91e2b]">
+            <div className="flex size-16 items-center justify-center rounded-2xl bg-white/5 text-[var(--accent)]">
               <ShoppingBag size={28} />
             </div>
-            <h3 className="mt-4 text-base font-extrabold text-stone-900">
+            <h3 className="mt-4 text-base font-extrabold text-stone-100">
               Your cart is empty
             </h3>
-            <p className="mt-1 max-w-xs text-xs text-stone-600">
+            <p className="mt-1 max-w-xs text-xs text-stone-400">
               Explore our menu and add delicious Chinese dishes to start your meal.
             </p>
             <button
               onClick={() => router.push(`/${slug}/order/menu`)}
-              className="mt-6 flex items-center gap-2 rounded-xl bg-[#d91e2b] px-5 py-3 text-xs font-bold text-white shadow-md hover:bg-[#b91c1c] active:scale-95 transition-all"
+              className="mt-6 flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-xs font-bold text-white shadow-md hover:opacity-90 active:scale-95 transition-all"
             >
               <Utensils size={14} />
               Browse Menu
@@ -146,11 +147,11 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
                   return (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#16161c] p-3.5 shadow-xs"
                     >
                       {/* Item Thumbnail & Name */}
                       <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-stone-100">
+                        <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-zinc-800">
                           {item.imageUrl ? (
                             <Image
                               src={item.imageUrl}
@@ -161,17 +162,17 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
                               className="object-cover"
                             />
                           ) : (
-                            <div className="flex size-full items-center justify-center font-bold text-stone-400">
+                            <div className="flex size-full items-center justify-center font-bold text-stone-500">
                               {item.name.charAt(0)}
                             </div>
                           )}
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <h4 className="truncate text-sm font-extrabold text-stone-900">
+                          <h4 className="truncate text-sm font-extrabold text-stone-100">
                             {item.name}
                           </h4>
-                          <p className="mt-0.5 text-xs font-black text-stone-800">
+                          <p className="mt-0.5 text-xs font-black text-stone-300">
                             {formatPrice(item.price)}
                           </p>
                         </div>
@@ -179,19 +180,19 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
 
                       {/* Stepper & Trash matching Screen 5 */}
                       <div className="flex items-center gap-2 shrink-0">
-                        <div className="flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 p-1">
+                        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-1">
                           <button
                             onClick={() => setQty(item.id, qty - 1)}
-                            className="flex size-7 items-center justify-center rounded-lg bg-white text-stone-800 shadow-2xs hover:bg-stone-100 active:scale-95"
+                            className="flex size-7 items-center justify-center rounded-lg bg-[#23232b] text-stone-100 shadow-2xs hover:bg-white/10 active:scale-95"
                           >
                             <Minus size={13} strokeWidth={2.5} />
                           </button>
-                          <span className="min-w-5 text-center text-xs font-black text-stone-900">
+                          <span className="min-w-5 text-center text-xs font-black text-stone-100">
                             {qty}
                           </span>
                           <button
                             onClick={() => setQty(item.id, qty + 1)}
-                            className="flex size-7 items-center justify-center rounded-lg bg-[#d91e2b] text-white shadow-2xs hover:bg-[#b91c1c] active:scale-95"
+                            className="flex size-7 items-center justify-center rounded-lg bg-[var(--accent)] text-white shadow-2xs hover:opacity-90 active:scale-95"
                           >
                             <Plus size={13} strokeWidth={2.5} />
                           </button>
@@ -200,7 +201,7 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
                         <button
                           onClick={() => setQty(item.id, 0)}
                           aria-label="Remove item"
-                          className="flex size-8 items-center justify-center rounded-xl text-stone-400 hover:bg-red-50 hover:text-red-600 transition-colors"
+                          className="flex size-8 items-center justify-center rounded-xl text-stone-500 hover:bg-red-500/10 hover:text-red-400 transition-colors"
                         >
                           <Trash2 size={16} />
                         </button>
@@ -211,10 +212,10 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
               </div>
 
               {/* Special Instructions (Optional) matching Screen 5 */}
-              <div className="mt-5 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
-                <label className="block text-xs font-extrabold text-stone-900">
+              <div className="mt-5 rounded-2xl border border-white/10 bg-[#16161c] p-4 shadow-xs">
+                <label className="block text-xs font-extrabold text-stone-100">
                   Special Instructions{" "}
-                  <span className="font-normal text-stone-500">
+                  <span className="font-normal text-stone-400">
                     (Optional)
                   </span>
                 </label>
@@ -224,12 +225,12 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
                   placeholder="e.g. less spicy, no onions, extra napkins..."
                   maxLength={200}
                   rows={2}
-                  className="mt-2 w-full rounded-xl border border-stone-200 bg-stone-50/70 p-3 text-xs text-stone-900 placeholder:text-stone-400 focus:border-[#d91e2b] focus:bg-white focus:outline-none"
+                  className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-stone-100 placeholder:text-stone-500 focus:border-[var(--accent)] focus:bg-white/10 focus:outline-none"
                 />
               </div>
 
               {error && (
-                <div className="mt-4 rounded-xl bg-red-50 border border-red-200 p-3 text-xs font-semibold text-red-600 text-center">
+                <div className="mt-4 rounded-xl bg-red-950/40 border border-red-500/30 p-3 text-xs font-semibold text-red-400 text-center">
                   {error}
                 </div>
               )}
@@ -238,10 +239,10 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
             {/* Subtotal & Place Order matching Screen 5 */}
             <div className="mt-6">
               <div className="flex items-center justify-between px-1 mb-3">
-                <span className="text-sm font-bold text-stone-700">
+                <span className="text-sm font-bold text-stone-300">
                   Subtotal
                 </span>
-                <span className="text-xl font-black text-stone-900">
+                <span className="text-xl font-black text-stone-100">
                   {formatPrice(subtotal)}
                 </span>
               </div>
@@ -254,8 +255,8 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
                   placed
                     ? "bg-emerald-600 shadow-emerald-900/25"
                     : busy
-                    ? "cursor-wait bg-[#b91c1c] shadow-red-900/20"
-                    : "bg-[#d91e2b] shadow-red-900/30 hover:-translate-y-0.5 hover:bg-[#b91c1c] hover:shadow-2xl hover:shadow-red-900/40"
+                    ? "cursor-wait bg-[var(--accent)] shadow-black/30"
+                    : "bg-[var(--accent)] shadow-lg hover:-translate-y-0.5 hover:opacity-90"
                 } disabled:cursor-not-allowed`}
               >
                 {!placed && !busy && (
@@ -293,6 +294,7 @@ export default function OrderCart({ restaurant }: { restaurant: Restaurant }) {
           if (!busy) setPickerOpen(false);
         }}
         restaurant={restaurant}
+        accent={restaurant.themeConfig?.primaryColor ?? "#d91e2b"}
         onSessionReady={handleSessionReady}
       />
     </>

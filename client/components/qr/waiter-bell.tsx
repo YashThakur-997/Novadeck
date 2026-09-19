@@ -93,7 +93,7 @@ export default function WaiterBell({
   return (
     <>
       {/* Floating Waiter Bell */}
-      <div className="fixed bottom-24 inset-x-0 z-40 flex justify-center pointer-events-none">
+      <div className="fixed bottom-28 inset-x-0 z-40 flex justify-center pointer-events-none">
         <div className="pointer-events-auto relative flex w-full max-w-md justify-end pr-4">
           <button
             type="button"

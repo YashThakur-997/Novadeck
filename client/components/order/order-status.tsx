@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import {
   Check,
   ChefHat,
-  Clock,
   ConciergeBell,
   FileText,
   Loader2,
@@ -14,13 +13,9 @@ import {
   Utensils,
   XCircle,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import type { Restaurant } from "@/lib/api";
-import {
-  formatPrice,
-  ORDER_STATUS_FLOW,
-  type OrderStatus as OrderStatusType,
-} from "@/lib/order-api";
+import { formatPrice } from "@/lib/order-api";
 import { useOrder } from "@/lib/order-context";
 import { useSession } from "./use-session";
 import OrderScaffold from "./order-scaffold";
@@ -40,10 +35,6 @@ const STATUS_STEPS: {
 export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) {
   const router = useRouter();
   const { slug, hydrated, sessionId, tableNumber } = useOrder();
-
-  useEffect(() => {
-    if (hydrated && !sessionId) router.replace(`/${slug}/order`);
-  }, [hydrated, sessionId, slug, router]);
 
   const { session, error } = useSession(slug, sessionId);
 
@@ -85,49 +76,50 @@ export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) 
   };
 
   const actualStepIdx = getCurrentStepIndex();
-  const [simulatedStepIdx, setSimulatedStepIdx] = useState(actualStepIdx);
 
-  // Sync with actual server step if it changes
-  useEffect(() => {
-    setSimulatedStepIdx((prev) => {
-      if (actualStepIdx > prev) return actualStepIdx;
-      // Don't revert if server is at 2 and we simulated 3
-      if (actualStepIdx < prev && !(actualStepIdx === 2 && prev === 3)) {
-        return actualStepIdx;
-      }
-      return prev;
-    });
-  }, [actualStepIdx]);
-
-  // When step is 2 (On the Way), wait 10s then simulate step 3 (Enjoy!)
-  useEffect(() => {
-    if (simulatedStepIdx === 2) {
-      const timer = setTimeout(() => {
-        setSimulatedStepIdx(3);
-      }, 10000);
-      return () => clearTimeout(timer);
-    }
-  }, [simulatedStepIdx]);
-
-  const currentStepIdx = simulatedStepIdx;
+  const currentStepIdx = actualStepIdx;
 
   return (
     <OrderScaffold
       restaurant={restaurant}
+      title="My Orders"
+      subtitle={tableNumber ? `Table ${tableNumber}` : undefined}
       backTo={`/${slug}/order/menu`}
       theme="dark"
-      showBack={true}
+      showBack={false}
     >
-      <div className="px-4 pt-2 pb-16 flex flex-col justify-between min-h-[calc(100vh-60px)]">
+      <div className="px-4 pt-2 pb-24 flex flex-col justify-between min-h-[calc(100vh-60px)]">
         {error && (
           <div className="rounded-2xl bg-red-950/40 border border-red-500/30 p-4 text-xs font-semibold text-red-400 mb-4">
             {error}
           </div>
         )}
 
-        {!session && !error && (
+        {hydrated && !sessionId && (
+          <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
+            <div className="flex size-16 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-[var(--accent)]">
+              <Utensils size={28} />
+            </div>
+            <h2 className="mt-4 text-lg font-extrabold text-stone-100">
+              Nothing ordered yet
+            </h2>
+            <p className="mt-1 max-w-xs text-xs text-stone-400 leading-relaxed">
+              Your live order status will appear here once you place an order.
+              Browse the menu and add your first dish.
+            </p>
+            <button
+              onClick={() => router.push(`/${slug}/order/menu`)}
+              className="mt-6 flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-xs font-bold text-white shadow-md hover:bg-[var(--accent)] active:scale-95 transition-all"
+            >
+              <Utensils size={14} />
+              Browse Menu
+            </button>
+          </div>
+        )}
+
+        {!session && !error && !(hydrated && !sessionId) && (
           <div className="flex flex-col items-center justify-center py-20 text-center flex-1">
-            <Loader2 size={24} className="animate-spin text-[#d91e2b] mb-2" />
+            <Loader2 size={24} className="animate-spin text-[var(--accent)] mb-2" />
             <p className="text-xs text-stone-400">Loading order status…</p>
           </div>
         )}
@@ -185,7 +177,7 @@ export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) 
                   <div className="absolute top-[20px] left-[20px] right-[20px] -translate-y-1/2 h-[3px] bg-white/10 z-0 rounded-full" />
                   {/* Active Track */}
                   <div
-                    className="absolute top-[20px] left-[20px] -translate-y-1/2 h-[3px] bg-[#d91e2b] z-0 transition-all duration-500 rounded-full"
+                    className="absolute top-[20px] left-[20px] -translate-y-1/2 h-[3px] bg-[var(--accent)] z-0 transition-all duration-500 rounded-full"
                     style={{
                       width: `calc(${(currentStepIdx / (STATUS_STEPS.length - 1))} * (100% - 40px))`,
                     }}
@@ -204,9 +196,9 @@ export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) 
                         <div
                           className={`flex size-10 items-center justify-center rounded-full transition-all duration-300 ${
                             isCurrent
-                              ? "bg-[#d91e2b] text-white shadow-lg shadow-red-900/60 ring-4 ring-red-500/20 scale-110"
+                              ? "bg-[var(--accent)] text-white shadow-lg shadow-red-900/60 ring-4 ring-red-500/20 scale-110"
                               : isCompleted
-                              ? "bg-[#d91e2b] text-white"
+                              ? "bg-[var(--accent)] text-white"
                               : "bg-[#1f1f26] border border-white/15 text-stone-500"
                           }`}
                         >
@@ -302,7 +294,7 @@ export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) 
 
                 <button
                   onClick={() => router.push(`/${slug}/order/bill`)}
-                  className="flex items-center justify-center gap-2 rounded-2xl bg-[#d91e2b] py-3.5 text-xs sm:text-sm font-bold text-white shadow-xl shadow-red-950/60 hover:bg-[#b91c1c] active:scale-[0.99] transition-all"
+                  className="flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] py-3.5 text-xs sm:text-sm font-bold text-white shadow-xl shadow-red-950/60 hover:bg-[var(--accent)] active:scale-[0.99] transition-all"
                 >
                   <FileText size={15} />
                   <span>View Bill</span>
@@ -319,7 +311,7 @@ export default function OrderStatus({ restaurant }: { restaurant: Restaurant }) 
                 >
                   Thank you for dining with us!
                 </p>
-                <p className="mt-0.5 text-[10px] font-extrabold tracking-wider uppercase text-[#d91e2b]">
+                <p className="mt-0.5 text-[10px] font-extrabold tracking-wider uppercase text-[var(--accent)]">
                   CHINESE HUB 04 ❤️
                 </p>
               </div>

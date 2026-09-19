@@ -19,6 +19,7 @@ jest.mock("../utils/prisma", () => ({
     },
     order: {
       create: jest.fn(),
+      updateMany: jest.fn(),
     },
   },
 }));

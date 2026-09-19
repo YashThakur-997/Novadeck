@@ -7,6 +7,8 @@ import { buildFallbackInvoicePdf } from "../utils/invoice-pdf-fallback";
 import { computeBillBreakdown } from "../utils/billing";
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
+// How long an order can sit at READY before it's considered delivered (SERVED).
+const SERVE_GRACE_MS = 8_000;
 const ORDER_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY", "SERVED", "REJECTED"];
 const ORDER_TYPES: OrderType[] = ["DINE_IN", "PARCEL", "DELIVERY"];
 
@@ -14,6 +16,21 @@ const toOrderType = (value: unknown): OrderType | null => {
   if (typeof value !== "string") return null;
   const normalized = value.toUpperCase().replace(/[\s-]+/g, "_") as OrderType;
   return ORDER_TYPES.includes(normalized) ? normalized : null;
+};
+
+// READY orders are auto-completed to SERVED shortly after the kitchen marks
+// them ready. This keeps the guest timeline realtime on the server (so it no
+// longer regresses when they navigate away and back) without staff needing to
+// click an extra "served" step.
+const autoServeReadyOrders = async (restaurantId: string) => {
+  await prisma.order.updateMany({
+    where: {
+      restaurantId,
+      status: "READY",
+      updatedAt: { lte: new Date(Date.now() - SERVE_GRACE_MS) },
+    },
+    data: { status: "SERVED" },
+  });
 };
 
 // ─── STALE SESSION CLEANUP ───────────────────────────────────────────
@@ -173,7 +190,16 @@ export const getSession = async (req: Request, res: Response) => {
       return res.status(410).json({ error: "Session expired" });
     }
 
-    return res.json({ session: serializeSession(session) });
+    // Advance any READY orders that have been sitting out long enough.
+    await autoServeReadyOrders(session.restaurantId);
+
+    // Re-read so the response reflects the auto-served status.
+    const refreshed = await prisma.tableSession.findFirst({
+      where: { id: sessionId, restaurant: { slug } },
+      include: SESSION_INCLUDE,
+    });
+
+    return res.json({ session: serializeSession(refreshed ?? session) });
   } catch (error) {
     console.error("Error fetching session:", error);
     return res.status(500).json({ error: "Internal server error" });

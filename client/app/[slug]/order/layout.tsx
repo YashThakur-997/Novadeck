@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { getRestaurant } from "@/lib/api";
 import { OrderProvider } from "@/lib/order-context";
 import WaiterBell from "@/components/qr/waiter-bell";
+import OrderBottomNav from "@/components/order/order-bottom-nav";
 
 export default async function OrderLayout({
   children,
@@ -29,6 +30,7 @@ export default async function OrderLayout({
         />
       )}
       {children}
+      <OrderBottomNav accent={restaurant?.themeConfig?.primaryColor ?? undefined} />
     </OrderProvider>
   );
 }

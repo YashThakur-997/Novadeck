@@ -7,13 +7,11 @@ import {
   Check,
   Download,
   ExternalLink,
-  FileText,
   MessageSquareHeart,
   RotateCcw,
-  Sparkles,
   Star,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Image from "next/image";
 import type { Restaurant } from "@/lib/api";
 import { useOrder } from "@/lib/order-context";
@@ -55,7 +53,10 @@ export default function PaymentComplete({
 
   if (showSuccess) {
     return (
-      <div className="min-h-dvh w-full flex justify-center bg-[#070709] text-stone-100 selection:bg-red-500/30">
+      <div
+        className="min-h-dvh w-full flex justify-center bg-[#070709] text-stone-100 selection:bg-red-500/30"
+        style={{ "--accent": restaurant.themeConfig?.primaryColor ?? "#d91e2b" } as CSSProperties}
+      >
         <div className="w-full max-w-md min-h-dvh relative flex flex-col justify-between p-5 bg-[#0c0c0e] border-x border-white/5 shadow-2xl overflow-hidden">
           {/* Cherry Blossom branch decoration */}
           <CherryBlossomBranch className="absolute -top-2 -left-2 w-32 h-28 z-0 opacity-80" />
@@ -138,7 +139,7 @@ export default function PaymentComplete({
 
             <button
               onClick={() => setShowSuccess(false)}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#d91e2b] py-3.5 text-xs sm:text-sm font-extrabold text-white shadow-lg shadow-red-950/60 hover:bg-[#b91c1c] active:scale-[0.99] transition-all"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] py-3.5 text-xs sm:text-sm font-extrabold text-white shadow-lg shadow-red-950/60 hover:bg-[var(--accent)] active:scale-[0.99] transition-all"
             >
               <span>Proceed</span>
               <ArrowRight size={15} />
@@ -154,7 +155,10 @@ export default function PaymentComplete({
   }
 
   return (
-    <div className="min-h-dvh w-full flex justify-center bg-[#070709] text-stone-100 selection:bg-red-500/30">
+    <div
+      className="min-h-dvh w-full flex justify-center bg-[#070709] text-stone-100 selection:bg-red-500/30"
+      style={{ "--accent": restaurant.themeConfig?.primaryColor ?? "#d91e2b" } as CSSProperties}
+    >
       <div className="w-full max-w-md min-h-dvh relative flex flex-col justify-between p-5 bg-[#0c0c0e] border-x border-white/5 shadow-2xl overflow-hidden">
         
         {/* Full-screen Background Image */}
@@ -233,7 +237,7 @@ export default function PaymentComplete({
                   download
                   className="flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-stone-200 hover:bg-white/10 active:scale-95 transition-all backdrop-blur-sm"
                 >
-                  <Download size={14} className="text-[#d91e2b]" />
+                  <Download size={14} className="text-[var(--accent)]" />
                   <span>Tax Invoice</span>
                 </a>
               ) : null}
@@ -241,7 +245,7 @@ export default function PaymentComplete({
 
             <button
               onClick={handleStartNewSession}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#d91e2b] py-3.5 text-xs sm:text-sm font-extrabold text-white shadow-lg shadow-red-950/60 hover:bg-[#b91c1c] active:scale-[0.99] transition-all"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] py-3.5 text-xs sm:text-sm font-extrabold text-white shadow-lg shadow-red-950/60 hover:bg-[var(--accent)] active:scale-[0.99] transition-all"
             >
               <RotateCcw size={15} />
               <span>Start New Dining Session</span>

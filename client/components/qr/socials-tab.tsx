@@ -8,7 +8,6 @@ import {
   Mail,
   ExternalLink,
   Star,
-  MapPin,
   Share2,
   Check,
 } from "lucide-react";
@@ -18,11 +17,16 @@ import type { Restaurant } from "@/lib/api";
 
 interface SocialsTabProps {
   restaurant: Restaurant;
+  variant?: "light" | "dark";
 }
 
-export default function SocialsTab({ restaurant }: SocialsTabProps) {
+export default function SocialsTab({
+  restaurant,
+  variant = "light",
+}: SocialsTabProps) {
   const socials = restaurant.socialLinks ?? {};
   const [copied, setCopied] = useState(false);
+  const isDark = variant === "dark";
 
   const googleReviewUrl = socials.googleReviewId
     ? `https://search.google.com/local/writereview?placeid=${socials.googleReviewId}`
@@ -121,22 +125,41 @@ export default function SocialsTab({ restaurant }: SocialsTabProps) {
     }
   };
 
+  const surface = isDark
+    ? "border-white/10 bg-[#16161c]"
+    : "border-border/80 bg-card";
+  const surfaceHover = isDark
+    ? "hover:border-white/20 hover:shadow-black/40"
+    : "hover:border-border hover:shadow-lg/60";
+  const heading = isDark ? "text-stone-100" : "text-foreground";
+  const subtle = isDark ? "text-stone-400" : "text-muted-foreground";
+
   return (
     <div className="px-4 py-5 space-y-6">
       {/* Header Banner Card */}
-      <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-muted/40 p-5 shadow-xs">
+      <div
+        className={`relative overflow-hidden rounded-2xl border p-5 shadow-xs bg-gradient-to-br ${
+          isDark
+            ? "border-white/10 from-[#16161c] via-[#16161c] to-white/[0.04]"
+            : "border-border/80 from-card via-card to-muted/40"
+        }`}
+      >
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-extrabold tracking-tight text-foreground">
+            <h2 className={`text-base font-extrabold tracking-tight ${heading}`}>
               Connect & Follow
             </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p className={`mt-0.5 text-xs ${subtle}`}>
               Official channels and links for {restaurant.name}
             </p>
           </div>
           <button
             onClick={handleShare}
-            className="flex items-center gap-1.5 rounded-xl border border-border/80 bg-background/80 px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs hover:bg-muted active:scale-95 transition-all"
+            className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-xs active:scale-95 transition-all ${
+              isDark
+                ? "border-white/10 bg-white/5 text-stone-100 hover:bg-white/10"
+                : "border-border/80 bg-background/80 text-foreground hover:bg-muted"
+            }`}
           >
             {copied ? (
               <>
@@ -145,7 +168,7 @@ export default function SocialsTab({ restaurant }: SocialsTabProps) {
               </>
             ) : (
               <>
-                <Share2 size={13} className="text-muted-foreground" />
+                <Share2 size={13} className={isDark ? "text-stone-400" : "text-muted-foreground"} />
                 <span>Share</span>
               </>
             )}
@@ -155,11 +178,15 @@ export default function SocialsTab({ restaurant }: SocialsTabProps) {
 
       {activeLinks.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground mb-3">
+          <div
+            className={`flex size-14 items-center justify-center rounded-2xl mb-3 ${
+              isDark ? "bg-white/5 text-stone-400" : "bg-muted text-muted-foreground"
+            }`}
+          >
             <Globe size={24} />
           </div>
-          <p className="text-sm font-semibold text-foreground">No Social Links Yet</p>
-          <p className="mt-1 text-xs text-muted-foreground max-w-xs">
+          <p className={`text-sm font-semibold ${heading}`}>No Social Links Yet</p>
+          <p className={`mt-1 text-xs max-w-xs ${subtle}`}>
             The restaurant hasn&apos;t added social channels yet. Check back soon!
           </p>
         </div>
@@ -179,7 +206,7 @@ export default function SocialsTab({ restaurant }: SocialsTabProps) {
                     ? undefined
                     : "noopener noreferrer"
                 }
-                className="group flex items-center justify-between gap-3.5 rounded-2xl border border-border/80 bg-card p-4 transition-all hover:border-border hover:shadow-md hover:translate-y-[-1px] active:scale-[0.99]"
+                className={`group flex items-center justify-between gap-3.5 rounded-2xl border p-4 transition-all hover:shadow-md hover:translate-y-[-1px] active:scale-[0.99] ${surface} ${surfaceHover}`}
               >
                 <div className="flex items-center gap-3.5 min-w-0 flex-1">
                   <div
@@ -189,7 +216,7 @@ export default function SocialsTab({ restaurant }: SocialsTabProps) {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-sm text-foreground truncate">
+                      <span className={`font-bold text-sm truncate ${heading}`}>
                         {link.label}
                       </span>
                       {link.isSpecial && (
@@ -198,13 +225,19 @@ export default function SocialsTab({ restaurant }: SocialsTabProps) {
                         </span>
                       )}
                     </div>
-                    <span className="block truncate text-xs text-muted-foreground font-medium mt-0.5">
+                    <span className={`block truncate text-xs font-medium mt-0.5 ${subtle}`}>
                       {link.handle || link.desc}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0 rounded-xl bg-muted/60 px-3 py-1.5 text-xs font-bold text-foreground group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                <div
+                  className={`flex items-center gap-1.5 shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
+                    isDark
+                      ? "bg-white/5 text-stone-100 group-hover:bg-emerald-600 group-hover:text-white"
+                      : "bg-muted/60 text-foreground group-hover:bg-emerald-600 group-hover:text-white"
+                  }`}
+                >
                   <span>{link.actionLabel}</span>
                   <ExternalLink size={12} className="opacity-70 group-hover:opacity-100" />
                 </div>
@@ -216,4 +249,3 @@ export default function SocialsTab({ restaurant }: SocialsTabProps) {
     </div>
   );
 }
-

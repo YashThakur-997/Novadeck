@@ -2,18 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import {
-  ChevronRight,
-  ClipboardList,
   Plus,
   Search,
-  ShoppingBag,
+  ShoppingCart,
   Utensils,
   X,
 } from "lucide-react";
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import type { Restaurant } from "@/lib/api";
-import { computeCartTotal, formatPrice } from "@/lib/order-api";
+import { formatPrice } from "@/lib/order-api";
 import { useOrder } from "@/lib/order-context";
 import OrderScaffold from "./order-scaffold";
 import OfferMarquee from "./offer-marquee";
@@ -61,9 +59,6 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
   const cartRows = allItems
     .filter((i) => (cart[i.id] ?? 0) > 0)
     .map((i) => ({ item: i, qty: cart[i.id] }));
-  const total = computeCartTotal(
-    cartRows.map((r) => ({ price: r.item.price, quantity: r.qty }))
-  );
   const count = cartRows.reduce((s, r) => s + r.qty, 0);
 
   return (
@@ -76,22 +71,14 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
       theme="dark"
       rightElement={
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => router.push(`/${slug}/order/status`)}
-            className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-stone-200 shadow-xs hover:bg-white/10 active:scale-95 transition-all"
-            title="View Live Order Status"
-          >
-            <ClipboardList size={15} className="text-[#d91e2b]" />
-            <span className="hidden sm:inline">Orders</span>
-          </button>
           {count > 0 && (
             <button
               onClick={() => router.push(`/${slug}/order/cart`)}
-              className="relative flex size-9 items-center justify-center rounded-xl bg-[#d91e2b] text-white shadow-md active:scale-95 transition-all"
+              className="relative flex size-9 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-md active:scale-95 transition-all"
               aria-label="Cart"
             >
-              <ShoppingBag size={17} />
-              <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-black text-[#d91e2b] shadow">
+              <ShoppingCart size={17} />
+              <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-white text-[10px] font-black text-[var(--accent)] shadow">
                 {count}
               </span>
             </button>
@@ -114,7 +101,7 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search for dishes..."
-            className="h-11 w-full rounded-2xl border border-white/10 bg-white/5 pl-10 pr-9 text-sm text-stone-100 placeholder:text-stone-400 focus:border-[#d91e2b] focus:bg-white/10 focus:outline-none focus:ring-1 focus:ring-[#d91e2b]/50 transition-all"
+            className="h-11 w-full rounded-2xl border border-white/10 bg-white/5 pl-10 pr-9 text-sm text-stone-100 placeholder:text-stone-400 focus:border-[var(--accent)] focus:bg-white/10 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]/50 transition-all"
           />
           {searchQuery && (
             <button
@@ -132,7 +119,7 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
             onClick={() => setActiveCategory("ALL")}
             className={`shrink-0 rounded-full px-4 py-2 text-xs font-extrabold tracking-wide transition-all ${
               activeCategory === "ALL"
-                ? "bg-[#d91e2b] text-white shadow-md shadow-red-950/50 scale-[1.02]"
+                ? "bg-[var(--accent)] text-white shadow-md shadow-red-950/50 scale-[1.02]"
                 : "border border-white/10 bg-white/5 text-stone-300 hover:bg-white/10"
             }`}
           >
@@ -144,7 +131,7 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
               onClick={() => setActiveCategory(cat.id)}
               className={`shrink-0 rounded-full px-4 py-2 text-xs font-extrabold tracking-wide transition-all ${
                 activeCategory === cat.id
-                  ? "bg-[#d91e2b] text-white shadow-md shadow-red-950/50 scale-[1.02]"
+                  ? "bg-[var(--accent)] text-white shadow-md shadow-red-950/50 scale-[1.02]"
                   : "border border-white/10 bg-white/5 text-stone-300 hover:bg-white/10"
               }`}
             >
@@ -244,7 +231,7 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
                             <button
                               onClick={() => addToCart(item.id)}
                               aria-label={`Add ${item.name} to cart`}
-                              className="flex size-8 sm:size-9 items-center justify-center rounded-full bg-[#d91e2b] text-white shadow-md shadow-red-950/60 transition-all hover:bg-[#b91c1c] active:scale-90"
+                              className="flex size-8 sm:size-9 items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-md shadow-red-950/60 transition-all hover:bg-[var(--accent)] active:scale-90"
                             >
                               <Plus size={18} strokeWidth={2.5} />
                             </button>
@@ -259,30 +246,7 @@ export default function OrderMenu({ restaurant }: { restaurant: Restaurant }) {
           </div>
         )}
 
-        {/* Floating Bottom Cart Pill matching Screen 3 */}
-        {count > 0 && (
-          <div className="fixed inset-x-0 bottom-0 z-30 pb-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none">
-            <div className="mx-auto max-w-md px-4 pointer-events-auto">
-              <button
-                onClick={() => router.push(`/${slug}/order/cart`)}
-                className="flex w-full items-center justify-between rounded-2xl bg-[#d91e2b] px-5 py-3.5 text-white shadow-2xl shadow-red-950/80 transition-all hover:bg-[#b91c1c] active:scale-[0.99]"
-              >
-                <span className="flex items-center gap-2.5 text-sm font-extrabold">
-                  <ShoppingBag size={18} />
-                  <span>
-                    {count} {count === 1 ? "Item" : "Items"}
-                  </span>
-                  <span className="opacity-60">|</span>
-                  <span>{formatPrice(total)}</span>
-                </span>
-                <span className="flex items-center gap-1 text-sm font-extrabold">
-                  View Cart
-                  <ChevronRight size={18} strokeWidth={2.5} />
-                </span>
-              </button>
-            </div>
-          </div>
-        )}
+        {/* Bottom padding reserved for the persistent bottom nav */}
       </div>
     </OrderScaffold>
   );

@@ -36,7 +36,7 @@ export default function QtyStepper({
       <button
         aria-label="Increase quantity"
         onClick={() => onChange(qty + 1)}
-        className={`flex items-center justify-center rounded-full bg-[#d91e2b] text-white shadow-xs hover:bg-[#b91c1c] active:scale-95 transition-all ${
+        className={`flex items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-xs hover:bg-[var(--accent)] active:scale-95 transition-all ${
           isSmall ? "size-6" : "size-7"
         }`}
       >

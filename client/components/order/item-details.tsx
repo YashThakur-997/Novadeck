@@ -11,7 +11,7 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { MenuItem, Restaurant } from "@/lib/api";
 import { formatPrice } from "@/lib/order-api";
 import { useOrder } from "@/lib/order-context";
@@ -33,15 +33,11 @@ export default function ItemDetails({
   const [isFavorite, setIsFavorite] = useState(false);
   const [addedSuccess, setAddedSuccess] = useState(false);
 
-  useEffect(() => {
-    if (hydrated && cart[item.id]) {
-      setLocalQty(cart[item.id]);
-    }
-  }, [hydrated, cart, item.id]);
+  const effectiveQty = hydrated && cart[item.id] ? cart[item.id] : qty;
 
   const handleAddToCart = () => {
     setAddedSuccess(true);
-    setQty(item.id, qty);
+    setQty(item.id, effectiveQty);
     setTimeout(() => {
       router.push(`/${slug}/order/menu`);
     }, 150);
@@ -49,10 +45,13 @@ export default function ItemDetails({
 
   const extraPrice = extraSauce ? 20 : 0;
   const unitPrice = Number(item.price) + extraPrice;
-  const totalPrice = unitPrice * qty;
+  const totalPrice = unitPrice * effectiveQty;
 
   return (
-    <div className="min-h-dvh w-full flex justify-center bg-[#070709] text-stone-100 selection:bg-red-500/30">
+    <div
+      className="min-h-dvh w-full flex justify-center bg-[#070709] text-stone-100 selection:bg-red-500/30"
+      style={{ "--accent": restaurant.themeConfig?.primaryColor ?? "#d91e2b" } as CSSProperties}
+    >
       <div className="w-full max-w-md min-h-dvh relative flex flex-col justify-between bg-[#111115] border-x border-white/5 shadow-2xl pb-28">
         {/* Top Floating App Header */}
         <header className="sticky top-0 z-20 flex items-center justify-between px-4 py-3 bg-[#111115]/90 backdrop-blur-md border-b border-white/10">
@@ -130,7 +129,7 @@ export default function ItemDetails({
           {/* Price & Stepper Row matching Screen 4 */}
           <div className="mt-6 flex items-center justify-between rounded-2xl border border-white/10 bg-[#17171e] p-4 shadow-xs">
             <div>
-              <span className="text-2xl sm:text-3xl font-black text-[#d91e2b]">
+              <span className="text-2xl sm:text-3xl font-black text-[var(--accent)]">
                 {formatPrice(unitPrice)}
               </span>
             </div>
@@ -146,12 +145,12 @@ export default function ItemDetails({
               </button>
 
               <span className="min-w-6 text-center text-lg font-black text-stone-100">
-                {qty}
+                {effectiveQty}
               </span>
 
               <button
                 onClick={() => setLocalQty((prev) => prev + 1)}
-                className="flex size-9 items-center justify-center rounded-xl bg-[#d91e2b] text-white shadow-md shadow-red-950/60 hover:bg-[#b91c1c] active:scale-95 transition-all"
+                className="flex size-9 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-md shadow-red-950/60 hover:bg-[var(--accent)] active:scale-95 transition-all"
               >
                 <Plus size={16} strokeWidth={2.5} />
               </button>
@@ -161,7 +160,7 @@ export default function ItemDetails({
           {/* Customisation (Optional) Section matching Screen 4 */}
           <div className="mt-5 rounded-2xl border border-white/10 bg-[#17171e] p-4 shadow-xs">
             <div className="flex items-center gap-1.5 mb-3">
-              <CheckCircle2 size={16} className="text-[#d91e2b]" />
+              <CheckCircle2 size={16} className="text-[var(--accent)]" />
               <h3 className="text-xs sm:text-sm font-extrabold text-stone-200">
                 Customisation <span className="font-normal text-stone-400">(Optional)</span>
               </h3>
@@ -173,7 +172,7 @@ export default function ItemDetails({
                   type="checkbox"
                   checked={lessSpicy}
                   onChange={(e) => setLessSpicy(e.target.checked)}
-                  className="size-4 rounded border-white/20 bg-white/5 accent-[#d91e2b]"
+                  className="size-4 rounded border-white/20 bg-white/5 accent-[var(--accent)]"
                 />
                 <span className="text-xs sm:text-sm font-medium text-stone-300">
                   Make it less spicy
@@ -186,7 +185,7 @@ export default function ItemDetails({
                     type="checkbox"
                     checked={extraSauce}
                     onChange={(e) => setExtraSauce(e.target.checked)}
-                    className="size-4 rounded border-white/20 bg-white/5 accent-[#d91e2b]"
+                    className="size-4 rounded border-white/20 bg-white/5 accent-[var(--accent)]"
                   />
                   <span className="text-xs sm:text-sm font-medium text-stone-300">
                     Extra schezwan sauce
@@ -206,7 +205,7 @@ export default function ItemDetails({
             <button
               onClick={handleAddToCart}
               disabled={addedSuccess}
-              className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#d91e2b] py-4 text-base font-bold text-white shadow-2xl shadow-red-950/80 transition-all hover:bg-[#b91c1c] active:scale-[0.99] disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[var(--accent)] py-4 text-base font-bold text-white shadow-2xl shadow-red-950/80 transition-all hover:bg-[var(--accent)] active:scale-[0.99] disabled:opacity-60"
             >
               {addedSuccess ? (
                 <Check size={18} strokeWidth={3} />

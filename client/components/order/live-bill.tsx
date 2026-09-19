@@ -50,7 +50,7 @@ export default function LiveBill({ restaurant }: { restaurant: Restaurant }) {
       subtitle={tableNumber ? `Table ${tableNumber}` : undefined}
       backTo={`/${slug}/order/status`}
       theme="dark"
-      showBack={false}
+      showBack={true}
       rightElement={
         <a
           href={`/api/${slug}/sessions/${sessionId}/invoice.pdf`}

@@ -4,13 +4,6 @@
 
 🌐 **Live Demo:** [https://nexasaas.vercel.app](https://nexasaas.vercel.app)
 
-### Demo Credentials
-
-| Role | Email | Password |
-| :--- | :--- | :--- |
-| **Platform Admin** | `admin@nexasaas.com` | `Admin@123` *(update with your `seed.ts` admin credentials)* |
-| **Restaurant Owner (Client)** | `owner@nexasaas.com` | `Owner@123` *(update with your `seed.ts` client credentials)* |
-| **Guest QR Menu** | — | Visit `https://your-nexasaas-url.com/r/demo-restaurant` *(update slug)* |
 
 ---
 
